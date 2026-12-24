@@ -29,7 +29,7 @@ const DB = (() => {
     const write=s=>s?localStorage.setItem(SESSION,JSON.stringify({access:s.access_token,refresh:s.refresh_token,until:Date.now()+(s.expires_in-60)*1000})):localStorage.removeItem(SESSION);
     async function send(path,{method="GET",body,token,headers={}}={}){
       const h={apikey:KEY,...headers};if(token)h.Authorization="Bearer "+token;
-      if(body!==undefined){h["Content-Type"]="application/json";body=JSON.stringify(body)}
+      if(body!==undefined&&!(body instanceof Blob)){h["Content-Type"]="application/json";body=JSON.stringify(body)}
       const r=await fetch(URL_+path,{method,headers:h,body,cache:"no-store"});const t=await r.text();let j;try{j=JSON.parse(t)}catch{}
       if(!r.ok)throw Object.assign(Error(j?.message||j?.msg||"خطأ اتصال "+r.status),{status:r.status,code:j?.code});return j;
     }
@@ -51,7 +51,7 @@ const DB = (() => {
       async saveSettings(v){const sid=await shopId(),old=await settings(),next={...v,logo:await upload(v.logo),heroImage:await upload(v.heroImage)};await must(owner("/rest/v1/settings?shop_id=eq."+sid,{method:"PATCH",body:{data:next},headers:{Prefer:"return=representation"}}));await removeImages([old.logo,old.heroImage].filter(x=>x!==next.logo&&x!==next.heroImage));return next},
       async saveProduct(p){const sid=await shopId(),old=p.id?(await owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id)+"&select=data"))[0]?.data:null;const imgs=[];for(const x of p.images)imgs.push(await upload(x));const n={...p,id:p.id||newId("p"),images:imgs};const {id,...data}=n;await must(owner("/rest/v1/products",{method:"POST",body:{shop_id:sid,id,data},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}));await removeImages((old?.images||[]).filter(x=>!imgs.includes(x)));return n},
       async deleteProduct(p){const sid=await shopId();await must(owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id),{method:"DELETE",headers:{Prefer:"return=representation"}}));await removeImages(p.images)},
-      async createOrder(items,customer){return send("/rest/v1/rpc/create_order",{method:"POST",body:{p_shop_slug:SLUG,p_items:items,p_customer:customer}})},
+      async createOrder(items,customer){return send("/rest/v1/rpc/create_order",{method:"POST",body:{p_shop_slug:SLUG,p_items:items,p_customer:customer}}).catch(e=>{if(e.status>=400&&e.status<500)e.rejected=true;throw e})},
       async listOrders(){const sid=await shopId(),r=await owner("/rest/v1/orders?shop_id=eq."+sid+"&select=*&order=created_at.desc&limit=300");return r.map(x=>({id:x.id,no:x.order_no,createdAt:x.created_at,status:x.status,customer:x.customer,items:x.items,sub:Number(x.sub),fee:x.fee===null?null:Number(x.fee),total:Number(x.total)}))},
       async setOrderStatus(id,status){const sid=await shopId();await must(owner("/rest/v1/orders?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(id),{method:"PATCH",body:{status},headers:{Prefer:"return=representation"}}))},
       async deleteOrder(id){const sid=await shopId();await must(owner("/rest/v1/orders?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(id),{method:"DELETE",headers:{Prefer:"return=representation"}}))}

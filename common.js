@@ -81,3 +81,12 @@ function toast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
 }
+
+/* إجمالي الطلب: نفس حساب create_order في قاعدة البيانات */
+function orderTotals(rows, s, gov) {
+  const sub = rows.reduce((a, x) => a + Number(x.price) * x.qty, 0);
+  const zones = parseZones(s.zones);
+  let fee = gov in zones ? zones[gov] : s.delivery === "" || s.delivery == null ? null : Number(s.delivery);
+  if (s.freeOver !== "" && s.freeOver != null && sub >= Number(s.freeOver)) fee = 0;
+  return { sub, fee, total: sub + (fee || 0) };
+}
