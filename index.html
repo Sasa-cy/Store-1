@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#141312">
   <title>المتجر</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
   <div class="announcement hidden" id="announcement"></div>
@@ -57,6 +57,12 @@
 
     <section class="info hidden" id="info"></section>
 
+    <section class="track" id="track">
+      <h2>تتبع طلبك</h2>
+      <form id="trackForm"><input name="no" inputmode="numeric" placeholder="رقم الطلب"><input name="mobile" type="tel" placeholder="رقم الموبايل"><button class="button dark">تتبع</button></form>
+      <div id="trackResult"></div>
+    </section>
+
     <section class="contact-strip" id="contact">
       <div><h2>محتاج مساعدة في المقاس؟</h2><p>ابعت لنا على واتساب ونرد عليك.</p></div>
       <button class="button light" id="contactBtn">تواصل عبر واتساب</button>
@@ -81,10 +87,16 @@
         <select name="gov" aria-label="المحافظة"><option value="">اختار المحافظة</option></select>
         <input name="address" placeholder="العنوان بالتفصيل" autocomplete="street-address" maxlength="300">
         <textarea name="notes" rows="2" placeholder="ملاحظات (اختياري)" maxlength="500"></textarea>
+        <div class="coupon"><input name="coupon" placeholder="كود الخصم (لو معاك)" maxlength="20"><button type="button" class="button" id="applyCoupon">تطبيق</button></div>
+        <h4>طريقة الدفع</h4>
+        <div id="payMethods" class="pay-methods"></div>
+        <p id="payHint" class="pay-hint"></p>
+        <input name="payFrom" class="hidden" type="tel" placeholder="رقم فودافون كاش اللي هتحوّل منه" maxlength="11">
       </form>
     </div>
     <div class="drawer-foot">
       <div class="line"><span>المنتجات</span><span id="subTotal"></span></div>
+      <div class="line hidden" id="discountLine"><span>الخصم</span><span id="discount"></span></div>
       <div class="line"><span>التوصيل</span><span id="delivery"></span></div>
       <div class="line total"><span>الإجمالي</span><strong id="total"></strong></div>
       <button class="button dark full" id="checkout">تأكيد الطلب</button>
@@ -97,9 +109,9 @@
   </div>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js"></script>
-  <script src="common.js"></script>
-  <script src="db.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=6"></script>
+  <script src="common.js?v=7"></script>
+  <script src="db.js?v=8"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

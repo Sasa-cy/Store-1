@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex,nofollow">
   <title>لوحة صاحب المتجر</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="admin.css">
+  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body class="panel">
   <form class="login hidden" id="auth" novalidate>
@@ -24,6 +24,7 @@
     <input name="name" placeholder="اسم المتجر" maxlength="40" required>
     <input name="phone" type="tel" placeholder="رقم واتساب (01XXXXXXXXX)" required>
     <button class="button dark full">ابدأ</button>
+    <button type="button" class="button full" id="welcomeLogout">خروج</button>
   </form>
 
   <div id="app" class="hidden">
@@ -36,6 +37,8 @@
     <div class="filters tabs">
       <button class="filter active" data-tab="products">المنتجات</button>
       <button class="filter" data-tab="orders">الطلبات</button>
+      <button class="filter" data-tab="report">التقارير</button>
+      <button class="filter" data-tab="reviews">التقييمات</button>
       <button class="filter" data-tab="settings">إعدادات المتجر</button>
     </div>
 
@@ -54,9 +57,8 @@
         <label class="wide">صور المنتج (اضغط ★ علشان تخلي الصورة رئيسية)<input id="images" type="file" accept="image/*" multiple></label>
         <div id="preview" class="preview wide"></div>
         <label class="check"><input type="checkbox" name="isNew"> علامة «جديد»</label>
-        <label class="check"><input type="checkbox" name="soldOut"> نفدت الكمية</label>
         <label class="check"><input type="checkbox" name="hidden"> إخفاء من المتجر</label>
-        <div class="wide actions"><button class="button dark">حفظ المنتج</button><button type="button" class="button" id="cancel">إلغاء</button></div>
+        <div class="wide actions"><button class="button dark">تمام</button><button type="button" class="button" id="cancel">إلغاء</button></div>
       </form>
       <div id="list"></div>
     </section>
@@ -66,6 +68,14 @@
       <div id="orders"></div>
     </section>
 
+    <section data-section="report" class="hidden">
+      <div id="report"></div>
+    </section>
+
+    <section data-section="reviews" class="hidden">
+      <div id="reviewList"></div>
+    </section>
+
     <section data-section="settings" class="hidden">
       <form id="settingsForm" class="form">
         <h3>بيانات المتجر</h3>
@@ -73,7 +83,7 @@
         <label>رقم واتساب لاستقبال الطلبات<input name="phone" type="tel" placeholder="01XXXXXXXXX" required></label>
         <label class="wide">اللوجو (اختياري)<input type="file" accept="image/*" data-image="logo"></label>
         <div class="preview wide" data-preview="logo"></div>
-        <label>لون المتجر<input name="accent" type="color"></label>
+        <div class="wide colors"><b>لون المتجر</b><div id="swatches"></div><label>أو اختار أي لون<input name="accent" type="color"></label></div>
         <label>الأقسام (افصل بفاصلة)<input name="categories"></label>
 
         <h3>الصفحة الرئيسية</h3>
@@ -82,6 +92,12 @@
         <label class="wide">الوصف تحت العنوان<input name="heroText"></label>
         <label class="wide">صورة الواجهة (اختياري)<input type="file" accept="image/*" data-image="heroImage"></label>
         <div class="preview wide" data-preview="heroImage"></div>
+
+        <h3>الدفع</h3>
+        <label>رقم فودافون كاش<input name="vodafoneCash" type="tel" dir="ltr" placeholder="010XXXXXXXX"></label>
+        <label>رابط الدفع بالفيزا<input name="cardLink" type="url" dir="ltr" placeholder="https://"></label>
+        <label class="wide">تحويل + صورة التحويل (عنوان إنستاباي أو رقم محفظة)<input name="transferInfo" dir="auto" maxlength="80"></label>
+        <p class="wide hint">سيبهم فاضيين = الدفع عند الاستلام. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
 
         <h3>التوصيل والتواصل</h3>
         <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" type="number" min="0"></label>
@@ -94,17 +110,30 @@
         <label class="wide">العنوان<input name="address"></label>
         <label class="wide">سياسة الاستبدال والاسترجاع<textarea name="policy" rows="3"></textarea></label>
 
+        <h3>إشعار الطلبات على واتساب</h3>
+        <label>رقم الواتساب اللي يستقبل الإشعار<input name="notify_phone" type="tel" dir="ltr" placeholder="01XXXXXXXXX"></label>
+        <label>مفتاح الإشعار (APIKEY)<input name="notify_key" dir="ltr"></label>
+        <p class="wide hint">علشان تاخد المفتاح: احفظ الرقم ‎+34 610 06 85 06‎ عندك، وابعتله على واتساب من نفس الرقم: <b dir="ltr">I allow callmebot to send me messages</b> وهيرد عليك بالمفتاح.</p>
+        <div class="wide"><button type="button" class="button" id="testNotify">ابعت رسالة تجربة</button></div>
+
+        <h3>أكواد الخصم</h3>
+        <label class="wide">سطر لكل كود: الكود=نسبة الخصم<textarea name="coupons" rows="3" dir="ltr" placeholder="EID10=10"></textarea></label>
+
+        <h3>النسخة الاحتياطية</h3>
+        <p class="wide hint">بتنزّل ملف فيه المنتجات والطلبات والإعدادات. فيه بيانات الزبائن، فاحفظه في مكان أمان ومتبعتوش لحد. الصور مش جواه.</p>
+        <div class="wide"><button type="button" class="button" id="backup">تنزيل نسخة احتياطية</button></div>
+
         <h3>الأمان</h3>
         <label class="wide">كلمة سر جديدة (اتركها فارغة لو مش هتغيرها)<input name="password" type="password" autocomplete="new-password"></label>
-        <div class="wide actions"><button class="button dark">حفظ الإعدادات</button></div>
-      </form>
+              </form>
     </section>
   </div>
 
+  <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js"></script>
-  <script src="common.js"></script>
-  <script src="db.js"></script>
-  <script src="admin.js"></script>
+  <script src="config.js?v=6"></script>
+  <script src="common.js?v=7"></script>
+  <script src="db.js?v=8"></script>
+  <script src="admin.js?v=8"></script>
 </body>
 </html>
