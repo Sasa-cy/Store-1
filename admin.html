@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>لوحة صاحب المتجر</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="panel">
+  <form class="login hidden" id="auth" novalidate>
+    <h2 id="authTitle">دخول صاحب المتجر</h2>
+    <p id="authHint"></p>
+    <input type="email" id="email" placeholder="الإيميل" autocomplete="username">
+    <input type="password" id="password" placeholder="كلمة السر" autocomplete="current-password">
+    <button class="button dark full" id="authBtn">دخول</button>
+  </form>
+
+  <form class="login hidden" id="welcome">
+    <h2>أهلًا بيك 👋</h2>
+    <p>اكتب بيانات متجرك علشان تظهر للزبائن.</p>
+    <input name="name" placeholder="اسم المتجر" maxlength="40" required>
+    <input name="phone" type="tel" placeholder="رقم واتساب (01XXXXXXXXX)" required>
+    <button class="button dark full">ابدأ</button>
+  </form>
+
+  <div id="app" class="hidden">
+    <header class="panel-head">
+      <span class="brand" data-store-name></span>
+      <div><a class="button" href="index.html" id="openStore" target="_blank">فتح المتجر</a> <button class="button" id="copyLink">نسخ رابط الزبائن</button> <button class="button" id="logout">خروج</button></div>
+    </header>
+    <div class="demo hidden" id="demo">⚠️ وضع التجربة: التعديلات محفوظة على المتصفح ده بس. علشان تظهر لكل الزبائن اربط قاعدة البيانات.</div>
+    <div class="stats" id="stats"></div>
+    <div class="filters tabs">
+      <button class="filter active" data-tab="products">المنتجات</button>
+      <button class="filter" data-tab="orders">الطلبات</button>
+      <button class="filter" data-tab="settings">إعدادات المتجر</button>
+    </div>
+
+    <section data-section="products">
+      <div class="toolbar"><button class="button dark" id="newProduct">＋ منتج جديد</button><input id="adminSearch" type="search" placeholder="ابحث في منتجاتك..."></div>
+      <form id="productForm" class="form hidden">
+        <h3 id="formTitle"></h3>
+        <label>اسم المنتج<input name="name" maxlength="120" required></label>
+        <label>القسم<select name="category"></select></label>
+        <label>السعر بالجنيه<input name="price" type="number" min="0" step="any" required></label>
+        <label>السعر قبل الخصم (اختياري)<input name="oldPrice" type="number" min="0" step="any"></label>
+        <label>الكمية المتاحة (فارغ = بدون حد)<input name="stock" type="number" min="0" step="1"></label>
+        <label>المقاسات (افصل بفاصلة)<input name="sizes" placeholder="S، M، L"></label>
+        <label>الألوان (افصل بفاصلة)<input name="colors" placeholder="أسود، أبيض"></label>
+        <label class="wide">الوصف<textarea name="description" rows="3" maxlength="1500"></textarea></label>
+        <label class="wide">صور المنتج (اضغط ★ علشان تخلي الصورة رئيسية)<input id="images" type="file" accept="image/*" multiple></label>
+        <div id="preview" class="preview wide"></div>
+        <label class="check"><input type="checkbox" name="isNew"> علامة «جديد»</label>
+        <label class="check"><input type="checkbox" name="soldOut"> نفدت الكمية</label>
+        <label class="check"><input type="checkbox" name="hidden"> إخفاء من المتجر</label>
+        <div class="wide actions"><button class="button dark">حفظ المنتج</button><button type="button" class="button" id="cancel">إلغاء</button></div>
+      </form>
+      <div id="list"></div>
+    </section>
+
+    <section data-section="orders" class="hidden">
+      <div class="toolbar"><button class="button" id="refreshOrders">تحديث</button></div>
+      <div id="orders"></div>
+    </section>
+
+    <section data-section="settings" class="hidden">
+      <form id="settingsForm" class="form">
+        <h3>بيانات المتجر</h3>
+        <label>اسم المتجر<input name="name" maxlength="40" required></label>
+        <label>رقم واتساب لاستقبال الطلبات<input name="phone" type="tel" placeholder="01XXXXXXXXX" required></label>
+        <label class="wide">اللوجو (اختياري)<input type="file" accept="image/*" data-image="logo"></label>
+        <div class="preview wide" data-preview="logo"></div>
+        <label>لون المتجر<input name="accent" type="color"></label>
+        <label>الأقسام (افصل بفاصلة)<input name="categories"></label>
+
+        <h3>الصفحة الرئيسية</h3>
+        <label class="wide">الشريط العلوي<input name="announcement"></label>
+        <label class="wide">العنوان الكبير<input name="heroTitle"></label>
+        <label class="wide">الوصف تحت العنوان<input name="heroText"></label>
+        <label class="wide">صورة الواجهة (اختياري)<input type="file" accept="image/*" data-image="heroImage"></label>
+        <div class="preview wide" data-preview="heroImage"></div>
+
+        <h3>التوصيل والتواصل</h3>
+        <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" type="number" min="0"></label>
+        <label>توصيل مجاني للطلبات من (اختياري)<input name="freeOver" type="number" min="0"></label>
+        <label class="wide">أسعار المحافظات (سطر لكل محافظة، والباقي بالسعر العام)<textarea name="zones" rows="4" placeholder="القاهرة=60&#10;أسوان=100"></textarea></label>
+        <label>رابط فيسبوك<input name="facebook" type="url" dir="ltr" placeholder="https://"></label>
+        <label>رابط إنستجرام<input name="instagram" type="url" dir="ltr" placeholder="https://"></label>
+        <label>رابط تيك توك<input name="tiktok" type="url" dir="ltr" placeholder="https://"></label>
+        <label>مواعيد العمل<input name="hours"></label>
+        <label class="wide">العنوان<input name="address"></label>
+        <label class="wide">سياسة الاستبدال والاسترجاع<textarea name="policy" rows="3"></textarea></label>
+
+        <h3>الأمان</h3>
+        <label class="wide">كلمة سر جديدة (اتركها فارغة لو مش هتغيرها)<input name="password" type="password" autocomplete="new-password"></label>
+        <div class="wide actions"><button class="button dark">حفظ الإعدادات</button></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="config.js"></script>
+  <script src="common.js"></script>
+  <script src="db.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

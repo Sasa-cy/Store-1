@@ -1,0 +1,53 @@
+دليل تشغيل SASA Multi-Store (نسخة تجريبية متعددة المتاجر)
+
+الفكرة:
+- مشروع Supabase واحد لكل المنصة.
+- كل متجر له slug فريد مثل ahmed-store.
+- أنت تنشئ المتجر وحساب صاحبه من لوحة Supabase.
+- صاحب المتجر يدخل admin.html?shop=ahmed-store.
+- المشتري يدخل index.html?shop=ahmed-store.
+- عزل البيانات يتم عبر shop_id وRLS داخل قاعدة البيانات.
+
+1) Supabase
+- أنشئ مشروعًا واحدًا فقط.
+- SQL Editor > New query: الصق ملف supabase.sql كاملًا وشغّله مرة واحدة.
+- Authentication > Sign In / Providers: عطّل السماح بالتسجيل العام (Allow new users to sign up).
+- من Project Settings / API انسخ Project URL والمفتاح العام publishable أو anon فقط.
+- ضع القيم في config.js. لا تستخدم secret أو service_role.
+
+2) إنشاء متجر جديد (لكل عميل)
+أ) SQL Editor شغّل:
+   insert into public.shops(slug) values ('ahmed-store') returning id;
+   استخدم slug إنجليزيًا صغيرًا وأرقامًا وشرطة فقط، بدون مسافات.
+ب) Authentication > Users > Add user:
+   أنشئ بريد وكلمة مرور لصاحب المتجر وفعّل تأكيد البريد/Auto Confirm.
+ج) اربط المستخدم بالمتجر، باستبدال القيم:
+   insert into public.shop_admins(shop_id,user_id)
+   select s.id,u.id from public.shops s,auth.users u
+   where s.slug='ahmed-store' and u.email='owner@example.com';
+د) أنشئ صف الإعدادات الأول:
+   insert into public.settings(shop_id,data)
+   select id,'{}'::jsonb from public.shops where slug='ahmed-store'
+   on conflict(shop_id) do nothing;
+
+3) النشر
+ارفع الملفات التالية إلى نفس مجلد الاستضافة:
+index.html admin.html style.css admin.css config.js common.js db.js app.js admin.js
+لا ترفع supabase.sql أو دليل التشغيل إلى الموقع.
+كل متجر له رابطان:
+- الزبائن: https://YOUR-SITE/index.html?shop=ahmed-store
+- البائع: https://YOUR-SITE/admin.html?shop=ahmed-store
+استبدل YOUR-SITE بعنوان GitHub Pages أو الاستضافة.
+
+4) تسليم صاحب المتجر
+أرسل له رابط admin.html?shop=... والبريد وكلمة المرور المؤقتة.
+اطلب منه تغيير كلمة المرور من إعدادات لوحة المتجر بعد أول دخول.
+
+ملاحظات أمان مهمة:
+- لا تضف البائع كـ Owner/Admin داخل Supabase Organization أو Dashboard.
+- لا تضع مفتاح secret أو service_role في config.js أو أي ملف واجهة.
+- لا تفعّل التسجيل العام.
+- SQL يستخدم RLS لتقييد التعديل على المتجر المربوط بحساب المستخدم.
+- مفتاح anon/publishable ظاهر للزوار بطبيعته؛ الحماية تعتمد على RLS.
+- هذه نسخة أولية تحتاج اختبارًا فعليًا قبل بيعها: اختبر حسابين ومتجرين منفصلين، وحاول قراءة/تعديل متجر الآخر، واختبر رفع الصور وإلغاء الطلبات.
+- الخطة المجانية لها حدود وقد تتغير. دومين خاص اختياري ومدفوع عادةً.
