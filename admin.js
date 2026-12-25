@@ -3,10 +3,9 @@ const pending = new Map(), removed = new Set();
 const PRIVATE = ["notify_phone", "notify_key", "coupons"];
 let settingsDirty = false, saving = false, secret = null;
 const SWATCHES = ["#8a5a3b","#141312","#b23a48","#e0576b","#d9480f","#e8890c","#b08900","#2f7d4f","#0f766e","#0e7490","#1d4ed8","#4338ca","#7c3aed","#a21caf","#be185d","#475569"];
-let proofs = new Set();
 let data, orders = [], images = [], editId = "", editBase = null, pictures = { logo: "", heroImage: "" };
 const STATUS = { new: "جديد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
-const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo"];
+const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "theme", "shape"];
 const split = v => [...new Set(v.split(/[,،]/).map(x => x.trim()).filter(Boolean))];
 const show = id => ["auth", "welcome", "app"].forEach(x => $("#" + x).classList.toggle("hidden", x !== id));
 
@@ -88,6 +87,9 @@ function readSettings() {
   if (bad) throw new Error(`راجع السطر: ${bad}`);
   next.zones = latinDigits(next.zones);
   next.vodafoneCash = latinDigits(next.vodafoneCash).replace(/[\s-]/g, "");
+  next.deposit = latinDigits(next.deposit).replace(/\s/g, "").replace("٪", "%");
+  if (next.deposit && !/^([1-9]\d?%|100%|[1-9]\d*)$/.test(next.deposit)) throw new Error("العربون: اكتب مبلغ زي 50 أو نسبة زي 20%");
+  if (next.deposit && !next.vodafoneCash && !next.transferInfo) throw new Error("العربون محتاج رقم فودافون كاش أو إنستاباي");
   if (!next.name) throw new Error("اكتب اسم المتجر");
   if (!validPhone(next.phone)) throw new Error("رقم الواتساب غير صحيح (١١ رقم)");
   if (next.vodafoneCash && !/^010\d{8}$/.test(next.vodafoneCash)) throw new Error("رقم فودافون كاش لازم ١١ رقم ويبدأ بـ 010");
@@ -150,8 +152,7 @@ function renderOrders() {
     <ul>${o.items.map(x => `<li>${esc(x.name)} × ${num(x.qty)} ${[x.size, x.color].filter(Boolean).map(esc).join(" · ")}</li>`).join("")}</ul>
     ${o.discount ? `<p>خصم ${esc(o.coupon)}: ${money(o.discount)}</p>` : ""}
     <p>الإجمالي: <b>${money(o.total)}</b>${o.fee === null ? " + التوصيل" : ""}</p>
-    ${o.customer.payment === "vodafone" ? `<p class="paid">فودافون كاش من ${esc(o.customer.payFrom)} · راجع التحويل قبل التأكيد</p>` : o.customer.payment === "transfer" ? '<p class="paid">تحويل · راجع صورة التحويل (أو واتساب) والفلوس قبل التأكيد</p>' : o.customer.payment === "card" ? '<p class="paid">فيزا · راجع الدفع في حساب شركة الدفع قبل التأكيد</p>' : ""}
-    ${proofs.has(o.id) ? '<p><button class="button" data-act="proof">عرض صورة التحويل</button></p>' : ""}
+    ${o.customer.payment === "cod" ? '<p class="paid">الدفع عند الاستلام</p>' : o.customer.payment === "deposit" ? `<p class="paid">عربون ${money(o.customer.deposit)} · الباقي ${money(o.total - o.customer.deposit)} · راجع صورة التحويل على واتساب</p>` : o.customer.payment === "vodafone" ? `<p class="paid">فودافون كاش من ${esc(o.customer.payFrom)} · راجع التحويل قبل التأكيد</p>` : o.customer.payment === "transfer" ? '<p class="paid">تحويل · راجع صورة التحويل على واتساب والفلوس قبل التأكيد</p>' : o.customer.payment === "card" ? '<p class="paid">فيزا · راجع الدفع في حساب شركة الدفع قبل التأكيد</p>' : ""}
     <div class="actions">
       <select aria-label="حالة الطلب">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${v}</option>`).join("")}</select>
       <a class="button" href="https://wa.me/${waNumber(o.customer.mobile)}" target="_blank" rel="noopener">واتساب</a>
@@ -162,7 +163,6 @@ function renderOrders() {
 async function loadOrders(button) {
   await run(button, async () => {
     orders = await DB.listOrders();
-    try { proofs = new Set(await DB.proofIds()); } catch { proofs = new Set(); }
     renderOrders(); render();
   });
 }
@@ -382,12 +382,6 @@ async function start() {
   $("#orders").onclick = e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (b.dataset.act === "proof") return run(b, async () => {
-      const src = await DB.proof(b.closest(".order").dataset.id);
-      if (!/^data:image\/jpeg;base64,/.test(src || "")) throw new Error("مفيش صورة");
-      const img = new Image(); img.src = src; img.alt = "صورة التحويل"; img.className = "proof-image";
-      b.parentElement.replaceChildren(img);
-    });
     if (!confirm("حذف الطلب نهائيًا؟")) return;
     run(b, async () => { await DB.deleteOrder(b.closest(".order").dataset.id); await loadOrders(); });
   };

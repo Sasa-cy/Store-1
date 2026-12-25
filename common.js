@@ -10,6 +10,7 @@ const DEFAULT_SETTINGS = {
   heroText: "قطع مختارة بعناية، بتفاصيل هادئة وجودة تليق بيومك.",
   heroImage: "", zones: "", delivery: "", freeOver: "",
   categories: ["رجالي", "حريمي", "أطفال", "أحذية", "إكسسوارات"],
+  vodafoneCash: "", cardLink: "", transferInfo: "", cod: "", deposit: "", theme: "classic", shape: "normal",
   facebook: "", instagram: "", tiktok: "", address: "", hours: "", policy: ""
 };
 
@@ -66,6 +67,7 @@ function normalizeProduct(p) {
 
 function applyBrand(s) {
   document.documentElement.style.setProperty("--accent", s.accent);
+  if (!document.body.classList.contains("panel")) Object.assign(document.documentElement.dataset, { theme: s.theme, shape: s.shape });
   $$("[data-store-name]").forEach(el => {
     el.textContent = "";
     if (s.logo) { const i = new Image(); i.src = s.logo; i.alt = ""; el.append(i); }
@@ -89,4 +91,8 @@ function orderTotals(rows, s, gov) {
   let fee = gov in zones ? zones[gov] : s.delivery === "" || s.delivery == null ? null : Number(s.delivery);
   if (s.freeOver !== "" && s.freeOver != null && sub >= Number(s.freeOver)) fee = 0;
   return { sub, fee, total: sub + (fee || 0) };
+}
+
+function depositAmount(s, total) {
+  return s.deposit ? Math.ceil(total / 2) : 0;
 }

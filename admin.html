@@ -6,7 +6,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>لوحة صاحب المتجر</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=11">
   <link rel="stylesheet" href="admin.css?v=6">
 </head>
 <body class="panel">
@@ -65,6 +65,7 @@
 
     <section data-section="orders" class="hidden">
       <div class="toolbar"><button class="button" id="refreshOrders">تحديث</button></div>
+      <p class="demo">⚠️ يجب إزالة الطلبات المكتملة حتى لا تمتلئ المساحة. نزّل نسخة احتياطية الأول، لأن الطلب المحذوف بيتشال من تقرير المبيعات.</p>
       <div id="orders"></div>
     </section>
 
@@ -84,6 +85,8 @@
         <label class="wide">اللوجو (اختياري)<input type="file" accept="image/*" data-image="logo"></label>
         <div class="preview wide" data-preview="logo"></div>
         <div class="wide colors"><b>لون المتجر</b><div id="swatches"></div><label>أو اختار أي لون<input name="accent" type="color"></label></div>
+        <label>تصميم المتجر<select name="theme"><option value="classic">أبيض</option><option value="cream">كريمي</option><option value="rose">وردي</option><option value="mint">أخضر هادي</option><option value="dark">أسود</option><option value="navy">كحلي</option></select></label>
+        <label>شكل الحواف<select name="shape"><option value="normal">عادي</option><option value="round">مدوّر</option><option value="sharp">حاد</option></select></label>
         <label>الأقسام (افصل بفاصلة)<input name="categories"></label>
 
         <h3>الصفحة الرئيسية</h3>
@@ -94,10 +97,12 @@
         <div class="preview wide" data-preview="heroImage"></div>
 
         <h3>الدفع</h3>
+        <label>الدفع عند الاستلام<select name="cod"><option value="">مقفول (يشتغل لوحده لو مفيش طرق تانية)</option><option value="on">شغال</option></select></label>
+        <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
         <label>رقم فودافون كاش<input name="vodafoneCash" type="tel" dir="ltr" placeholder="010XXXXXXXX"></label>
         <label>رابط الدفع بالفيزا<input name="cardLink" type="url" dir="ltr" placeholder="https://"></label>
-        <label class="wide">تحويل + صورة التحويل (عنوان إنستاباي أو رقم محفظة)<input name="transferInfo" dir="auto" maxlength="80"></label>
-        <p class="wide hint">سيبهم فاضيين = الدفع عند الاستلام. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
+        <label class="wide">إنستاباي أو محفظة تانية (أورانج / اتصالات / وي)<input name="transferInfo" dir="auto" maxlength="80"></label>
+        <p class="wide hint">العربون بيتحوّل على فودافون كاش أو المحفظة. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
 
         <h3>التوصيل والتواصل</h3>
         <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" type="number" min="0"></label>
@@ -132,8 +137,8 @@
   <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
   <div class="toast" id="toast" role="status"></div>
   <script src="config.js?v=6"></script>
-  <script src="common.js?v=7"></script>
-  <script src="db.js?v=8"></script>
-  <script src="admin.js?v=8"></script>
+  <script src="common.js?v=10"></script>
+  <script src="db.js?v=10"></script>
+  <script src="admin.js?v=10"></script>
 </body>
 </html>

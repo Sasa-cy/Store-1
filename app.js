@@ -2,7 +2,7 @@
 const SHOP_KEY = (new URLSearchParams(location.search).get("shop") || "").toLowerCase();
 const CART_KEY = "shop_cart:" + SHOP_KEY, CUSTOMER_KEY = "shop_customer:" + SHOP_KEY, FAV_KEY = "shop_favs:" + SHOP_KEY;
 const SAVED_FIELDS = ["name", "mobile", "gov", "address"];
-const PAY = { vodafone: "فودافون كاش", card: "فيزا", transfer: "تحويل + سكرين", cod: "عند الاستلام" };
+const PAY = { cod: "الدفع عند الاستلام", card: "فيزا", vodafone: "فودافون كاش", transfer: "إنستاباي / محفظة", deposit: "عربون والباقي عند الاستلام" };
 const TRACK = { new: "استلمنا طلبك ومستني التأكيد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
 let coupon = null, data, cart = [], favs = [], category = "الكل", favOnly = false, sending = false;
 
@@ -43,7 +43,9 @@ const payMethods = s => {
   if (s.vodafoneCash) m.push("vodafone");
   if (/^https:\/\//i.test(s.cardLink)) m.push("card");
   if (s.transferInfo) m.push("transfer");
-  return m.length ? m : ["cod"];
+  if ((s.vodafoneCash || s.transferInfo) && depositAmount(s, Infinity)) m.push("deposit");
+  if (s.cod === "on" || !m.length) m.unshift("cod");
+  return m;
 };
 function renderPay() {
   const s = data.settings, list = payMethods(s);
@@ -55,42 +57,12 @@ function updatePay() {
   const pick = $("#payMethods input:checked")?.value;
   $("#orderForm").elements.payFrom.classList.toggle("hidden", pick !== "vodafone");
   $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}`
-    : pick === "transfer" ? "بعد تأكيد الطلب هتحوّل المبلغ وترفع صورة التحويل"
-    : pick === "card" ? "بعد تأكيد الطلب هتفتح صفحة الدفع الآمنة بالفيزا" : "";
+    : pick === "transfer" ? "بعد تأكيد الطلب هتحوّل المبلغ وتبعت صورة التحويل على واتساب"
+    : pick === "card" ? "بعد تأكيد الطلب هتفتح صفحة الدفع الآمنة بالفيزا"
+    : pick === "deposit" ? "هتحوّل نص المبلغ عربون وتبعت صورة التحويل على واتساب، والباقي عند الاستلام" : "";
 }
 
-/* ---------- صورة التحويل ---------- */
 const stars = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
-const proofInput = (no, mobile, has) => `<label class="button full proof">${has ? "تغيير صورة التحويل" : "ارفع صورة التحويل"}<input type="file" accept="image/*" data-no="${no}" data-mobile="${esc(mobile)}"></label>`;
-const smallImage = file => new Promise((resolve, reject) => {
-  const img = new Image(), url = URL.createObjectURL(file);
-  img.onload = () => {
-    URL.revokeObjectURL(url);
-    let max = 1400, out;
-    do {
-      const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement("canvas");
-      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
-      const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
-      out = c.toDataURL("image/jpeg", 0.7); max = Math.round(max * 0.75);
-    } while (out.length > 500000);
-    resolve(out);
-  };
-  img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
-  img.src = url;
-});
-async function sendProof(input) {
-  const file = input.files[0], label = input.parentElement;
-  if (!file) return;
-  input.disabled = true;
-  try {
-    await DB.uploadProof(Number(input.dataset.no), input.dataset.mobile, await smallImage(file));
-    label.firstChild.textContent = "✓ الصورة وصلت (دوس لو عايز تغيرها)";
-    toast("وصلت صورة التحويل");
-  } catch (e) { toast(e.status ? e.message : "تعذر رفع الصورة، جرّب تاني"); }
-  input.disabled = false;
-  input.value = "";
-}
-
 /* ---------- التقييمات ---------- */
 async function showReviews(pid) {
   const box = $("#reviews");
@@ -273,11 +245,13 @@ async function checkout() {
   } finally { sending = false; $("#checkout").disabled = false; }
 
   const s = data.settings, total = money(order.total);
+  const dep = c.payment === "deposit" ? order.deposit ?? depositAmount(s, order.total) : 0;
   const lines = order.items.map((x, i) => [`${i + 1}- ${x.name}`, x.size && `المقاس: ${x.size}`, x.color && `اللون: ${x.color}`, `الكمية: ${x.qty}`, `السعر: ${money(x.price * x.qty)}`].filter(Boolean).join("\n"));
-  const url = waUrl(`السلام عليكم، أريد تأكيد الطلب التالي${order.no ? ` (رقم ${order.no})` : ""}:\n\n${lines.join("\n\n")}\n\nالمنتجات: ${money(order.sub)}\nالتوصيل: ${feeText(order.fee)}${order.discount ? `\nالخصم: ${money(order.discount)}` : ""}\nالإجمالي: ${total}\nالدفع: ${PAY[c.payment]}${c.payment === "vodafone" ? ` من رقم ${c.payFrom}` : ""}\n\nالاسم: ${c.name}\nالموبايل: ${c.mobile}\nالمحافظة: ${c.gov}\nالعنوان: ${c.address}${c.notes ? "\nملاحظات: " + c.notes : ""}`);
+  const url = waUrl(`السلام عليكم، أريد تأكيد الطلب التالي${order.no ? ` (رقم ${order.no})` : ""}:\n\n${lines.join("\n\n")}\n\nالمنتجات: ${money(order.sub)}\nالتوصيل: ${feeText(order.fee)}${order.discount ? `\nالخصم: ${money(order.discount)}` : ""}\nالإجمالي: ${total}\nالدفع: ${PAY[c.payment]}${dep ? `\nالعربون: ${money(dep)}\nالباقي عند الاستلام: ${money(order.total - dep)}` : ""}${c.payment === "vodafone" ? ` من رقم ${c.payFrom}` : ""}\n\nالاسم: ${c.name}\nالموبايل: ${c.mobile}\nالمحافظة: ${c.gov}\nالعنوان: ${c.address}${c.notes ? "\nملاحظات: " + c.notes : ""}`);
   const payBox = c.payment === "vodafone" ? `<p>حوّل <b>${total}</b> فودافون كاش على</p><p class="pay-number" dir="ltr">${esc(s.vodafoneCash)}</p>`
     : c.payment === "card" ? `<p>ادفع <b>${total}</b> بالفيزا واكتب رقم الطلب في الدفع</p><a class="button dark" href="${esc(s.cardLink)}" target="_blank" rel="noopener">ادفع بالفيزا</a>` : "";
-  const needsProof = c.payment === "vodafone" || c.payment === "transfer";
+  const needsProof = ["vodafone", "transfer", "deposit"].includes(c.payment);
+  const depBox = dep ? `<p>حوّل العربون <b>${money(dep)}</b> على</p>${[s.vodafoneCash, s.transferInfo].filter(Boolean).map(v => `<p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
   const transferBox = c.payment === "transfer" ? `<p>حوّل <b>${total}</b> على</p><p class="pay-number" dir="auto">${esc(s.transferInfo)}</p>` : "";
   cart = [];
   coupon = null;
@@ -288,9 +262,9 @@ async function checkout() {
     <h2>تم تسجيل طلبك</h2>
     ${order.no ? `<p>رقم طلبك: <b>${order.no}</b></p>` : ""}
     <p>الإجمالي: <b>${total}</b>${order.fee === null ? " + التوصيل" : ""}</p>
-    ${payBox}${transferBox}
-    ${needsProof ? "<p>المنتجات محجوزة ليك ٢٤ ساعة، حوّل وارفع الصورة قبلها.</p>" + proofInput(order.no, c.mobile) : ""}
-    ${url ? `<p>${needsProof ? "بعد التحويل خد <b>سكرين شوت</b> وارفعها من الزرار اللي فوق. أو ابعتها على واتساب." : "ابعت التفاصيل على واتساب علشان التأكيد يبقى أسرع."}</p><a class="button${needsProof ? " full" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${needsProof ? "ابعت السكرين على واتساب" : "إرسال على واتساب"}</a>` : "<p>هنتواصل معاك لتأكيد الطلب.</p>"}</div>`;
+    ${payBox}${transferBox}${depBox}
+    ${needsProof ? "<p>المنتجات محجوزة ليك ٢٤ ساعة، حوّل وابعت الصورة قبلها.</p>" : ""}
+    ${url ? `<p>${needsProof ? "بعد التحويل خد <b>سكرين شوت</b> وابعتها على واتساب من الزرار اللي تحت." : "ابعت التفاصيل على واتساب علشان التأكيد يبقى أسرع."}</p><a class="button${needsProof ? " full" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${needsProof ? "ابعت السكرين على واتساب" : "إرسال على واتساب"}</a>` : "<p>هنتواصل معاك لتأكيد الطلب.</p>"}</div>`;
   $("#detail").onclick = null;
   openLayer("#modal");
 }
@@ -371,7 +345,6 @@ async function start() {
     renderCart();
   };
   $("#orderForm").elements.coupon.oninput = () => { if (coupon) { coupon = null; renderCart(); } };
-  document.addEventListener("change", e => { if (e.target.matches(".proof input")) sendProof(e.target); });
   $("#trackForm").onsubmit = async e => {
     e.preventDefault();
     const f = e.target.elements, out = $("#trackResult");
@@ -380,7 +353,6 @@ async function start() {
     try {
       const o = await DB.trackOrder(no, mobile);
       out.textContent = o ? `طلب #${o.no}: ${TRACK[o.status]} · ${money(o.total)}` : "مفيش طلب بالبيانات دي";
-      if (o?.needsProof) out.insertAdjacentHTML("beforeend", proofInput(o.no, mobile, o.hasProof));
     } catch { out.textContent = "تعذر التتبع، جرّب تاني"; }
   };
   $("#contactBtn").onclick = () => {
