@@ -350,3 +350,8 @@ body.failed #menuBtn{display:none}
 html:is([data-theme=dark],[data-theme=navy]) .shop footer{background:var(--paper);color:var(--ink);border-top:1px solid var(--line)}
 html:is([data-theme=dark],[data-theme=navy]) .shop footer :is(a,.brand){color:var(--ink)}
 html:is([data-theme=dark],[data-theme=navy]) .pay-chips span{border-color:var(--line)}
+
+/* v26: خط الموقع بيكبّر العرض الطبيعي لخانة البحث فكانت بتزق الصفحة */
+input,select,textarea{min-width:0;max-width:100%}
+.search-box{min-width:0}
+.search-box input{width:0}
