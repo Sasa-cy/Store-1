@@ -1,18 +1,23 @@
 "use strict";
 const pending = new Map(), removed = new Set();
 const PRIVATE = ["notify_phone", "notify_key", "coupons"];
-let settingsDirty = false, saving = false, secret = null;
+let settingsDirty = false, saving = false, secret = null, formDirty = false, busyImages = 0;
+let orderFilter = "", ordersLoaded = false;
 const SWATCHES = ["#8a5a3b","#141312","#b23a48","#e0576b","#d9480f","#e8890c","#b08900","#2f7d4f","#0f766e","#0e7490","#1d4ed8","#4338ca","#7c3aed","#a21caf","#be185d","#475569"];
 let data, orders = [], images = [], editId = "", editBase = null, pictures = { logo: "", heroImage: "" };
 const STATUS = { new: "جديد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
 const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "theme", "shape"];
 const split = v => [...new Set(v.split(/[,،]/).map(x => x.trim()).filter(Boolean))];
-const show = id => ["auth", "welcome", "app"].forEach(x => $("#" + x).classList.toggle("hidden", x !== id));
+const show = id => {
+  ["auth", "welcome", "app"].forEach(x => $("#" + x).classList.toggle("hidden", x !== id));
+  if (id !== "app") $("#savebar").classList.add("hidden");
+};
 
 const validPhone = v => /^[1-9]\d{10,14}$/.test(waNumber(v));
 
 /* تصغير الصور حتى يظل الموقع سريعًا */
-function shrink(file, max, type = "image/jpeg") {
+/* WebP أصغر من JPG بنفس الجودة تقريبًا، ولو المتصفح ما بيعرفش يعمله بنرجع لـ JPG */
+function shrink(file, max, type = "image/webp") {
   return new Promise((resolve, reject) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
@@ -20,10 +25,11 @@ function shrink(file, max, type = "image/jpeg") {
       const c = document.createElement("canvas");
       c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
       const g = c.getContext("2d");
-      if (type === "image/jpeg") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); }
+      if (type !== "image/png") { g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); }
       g.drawImage(img, 0, 0, c.width, c.height);
       URL.revokeObjectURL(url);
-      resolve(c.toDataURL(type, 0.82));
+      const out = c.toDataURL(type, 0.82);
+      resolve(out.startsWith(`data:${type}`) ? out : c.toDataURL("image/jpeg", 0.82));
     };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("bad image")); };
     img.src = url;
@@ -42,7 +48,12 @@ async function readImages(files, max, type) {
 async function run(button, task) {
   if (button) button.disabled = true;
   try { await task(); return true; }
-  catch (e) { toast(e.name === "QuotaExceededError" ? "مساحة المتصفح ممتلئة" : e.message || "حصل خطأ"); return false; }
+  catch (e) {
+    toast(e.name === "QuotaExceededError" ? "مساحة المتصفح ممتلئة" : e.message || "حصل خطأ");
+    /* الجلسة انتهت: ارجع للدخول، والتغييرات اللي متحفظتش تفضل زي ما هي */
+    if (e.expired) show("auth");
+    return false;
+  }
   finally { if (button) button.disabled = false; }
 }
 
@@ -63,6 +74,7 @@ function stage(p) {
 
 function render() {
   applyBrand(data.settings);
+  if (settingsDirty) markSwatch();
   const fresh = orders.filter(o => o.status === "new").length, all = current();
   $("#stats").innerHTML = [["منتج", all.length], ["خلص ومحتاج تمسحه", all.filter(p => p.soldOut).length], ["طلب جديد", fresh]]
     .map(([t, n]) => `<div><b>${num(n)}</b><span>${t}</span></div>`).join("");
@@ -76,6 +88,8 @@ function render() {
     <div><b>${esc(p.name)}</b><small>${esc(p.category)} · ${money(p.price)}${p.stock !== "" ? ` · متاح ${num(p.stock)}` : ""}${p.soldOut ? (waiting(p.id) ? " · ⚠️ خلص، بس فيه طلب لسه متأكدش" : " · ⚠️ خلص ومخفي من المتجر: امسحه أو زوّد الكمية") : ""}${p.hidden ? " · مخفي" : ""}${gone ? " · هيتحذف" : changed ? " · لسه متحفظش" : ""}</small></div>
     <div class="btns">${gone ? '<button data-act="undo">تراجع</button>' : `<button data-act="edit">تعديل</button><button data-act="delete">حذف</button>`}</div>
   </div>`; }).join("") || '<p class="empty">لا توجد منتجات. اضغط «منتج جديد».</p>';
+  $("#newBadge").textContent = num(fresh);
+  $("#newBadge").classList.toggle("hidden", !fresh);
   updateBar();
 }
 
@@ -93,8 +107,14 @@ function readSettings() {
   if (!next.name) throw new Error("اكتب اسم المتجر");
   if (!validPhone(next.phone)) throw new Error("رقم الواتساب غير صحيح (١١ رقم)");
   if (next.vodafoneCash && !/^010\d{8}$/.test(next.vodafoneCash)) throw new Error("رقم فودافون كاش لازم ١١ رقم ويبدأ بـ 010");
-  if (next.cardLink && !/^https:\/\/\S+$/i.test(next.cardLink)) throw new Error("رابط الفيزا لازم يبدأ بـ https://");
-  if ([next.delivery, next.freeOver].some(v => v !== "" && !(Number(v) >= 0))) throw new Error("سعر التوصيل لازم يكون رقم صفر أو أكبر");
+  next.cardLink = next.cardLink.replace(/^https:/i, "https:");
+  if (next.cardLink && !/^https:\/\/\S+$/.test(next.cardLink)) throw new Error("رابط الفيزا لازم يبدأ بـ https://");
+  for (const k of ["delivery", "freeOver"]) {
+    if (next[k] === "") continue;
+    const n = toNumber(next[k]);
+    if (Number.isNaN(n)) throw new Error("سعر التوصيل لازم يكون رقم صفر أو أكبر");
+    next[k] = String(n);
+  }
   if (!next.categories.length) throw new Error("اكتب قسم واحد على الأقل");
   if (f.password.value && f.password.value.length < 8) throw new Error("كلمة السر ٨ حروف على الأقل");
   return next;
@@ -128,6 +148,7 @@ async function loadReviews() {
 
 /* يحفظ كل التغييرات مرة واحدة، واللي يفشل يفضل في القايمة */
 async function saveAll() {
+  if (formDirty) throw new Error("دوس «تمام» على المنتج المفتوح الأول، أو «إلغاء»");
   const next = settingsDirty ? readSettings() : null;
   const hidden = settingsDirty && secret ? readPrivate() : null;
   if (next) {
@@ -146,7 +167,11 @@ async function saveAll() {
 }
 
 function renderOrders() {
-  $("#orders").innerHTML = orders.map(o => `<div class="order" data-id="${esc(o.id)}" data-status="${esc(o.status)}">
+  const q = normalizeText($("#orderSearch").value);
+  const visible = orders.filter(o => (!orderFilter || o.status === orderFilter) && (!q || normalizeText(`${o.no} ${o.customer.name} ${o.customer.mobile}`).includes(q)));
+  $("#orderFilters").innerHTML = [["", "الكل"], ...Object.entries(STATUS)].map(([k, v]) =>
+    `<button class="filter${k === orderFilter ? " active" : ""}" data-status="${k}">${v} (${num(k ? orders.filter(o => o.status === k).length : orders.length)})</button>`).join("");
+  $("#orders").innerHTML = visible.map(o => `<div class="order" data-id="${esc(o.id)}" data-status="${esc(o.status)}">
     <header><b>#${esc(o.no || "")} ${esc(o.customer.name)}</b><span>${new Date(o.createdAt).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" })}</span></header>
     <p dir="ltr" style="text-align:right">${esc(o.customer.mobile)}</p><p>${esc([o.customer.gov, o.customer.address].filter(Boolean).join(" - "))}</p>
     ${o.customer.notes ? `<p>ملاحظات: ${esc(o.customer.notes)}</p>` : ""}
@@ -157,15 +182,44 @@ function renderOrders() {
     <div class="actions">
       <select aria-label="حالة الطلب">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${v}</option>`).join("")}</select>
       <a class="button" href="https://wa.me/${waNumber(o.customer.mobile)}" target="_blank" rel="noopener">واتساب</a>
+      <button class="button" data-act="print">طباعة الفاتورة</button>
       <button class="button" data-act="delete">حذف</button>
-    </div></div>`).join("") || '<p class="empty">لسه مفيش طلبات.</p>';
+    </div></div>`).join("") || `<p class="empty">${orders.length ? "مفيش طلبات مطابقة." : "لسه مفيش طلبات."}</p>`;
+}
+
+function printInvoice(o) {
+  const s = data.settings, c = o.customer, deposit = Number(c.deposit) || 0;
+  const pay = { cod: "الدفع عند الاستلام", deposit: "عربون والباقي عند الاستلام", vodafone: "فودافون كاش", transfer: "تحويل", card: "فيزا" }[c.payment] || "";
+  const due = c.payment === "cod" ? money(o.total) : c.payment === "deposit" ? money(o.total - deposit) : "مدفوع مقدمًا";
+  const sub = o.sub ?? o.items.reduce((a, x) => a + x.price * x.qty, 0);
+  const row = (label, value) => `<p><span>${label}</span><b>${value}</b></p>`;
+  $("#invoice").innerHTML = `<header><h1>${esc(s.name)}</h1><p dir="ltr">${esc(s.phone)}</p>${s.address ? `<p>${esc(s.address)}</p>` : ""}</header>
+    <h2>فاتورة طلب رقم ${esc(o.no)}</h2><p>${new Date(o.createdAt).toLocaleDateString("ar-EG", { dateStyle: "long" })}</p>
+    <div class="to"><b>${esc(c.name)}</b><p dir="ltr">${esc(c.mobile)}</p><p>${esc([c.gov, c.address].filter(Boolean).join(" - "))}</p>${c.notes ? `<p>ملاحظات: ${esc(c.notes)}</p>` : ""}</div>
+    <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
+    ${o.items.map(x => `<tr><td>${esc(x.name)} <small>${[x.size, x.color].filter(Boolean).map(esc).join(" · ")}</small></td><td>${num(x.qty)}</td><td>${money(x.price)}</td><td>${money(x.price * x.qty)}</td></tr>`).join("")}</tbody></table>
+    <div class="sum">${row("المنتجات", money(sub))}${o.discount ? row("الخصم", "- " + money(o.discount)) : ""}${row("التوصيل", o.fee === null ? "يتحدد" : money(o.fee))}${row("الإجمالي", money(o.total))}${row("طريقة الدفع", pay)}${deposit ? row("العربون", money(deposit)) : ""}${row("المطلوب تحصيله", due + (o.fee === null && due !== "مدفوع مقدمًا" ? " + التوصيل" : ""))}</div>`;
+  window.print();
 }
 
 async function loadOrders(button) {
   await run(button, async () => {
     orders = await DB.listOrders();
+    ordersLoaded = true;
     renderOrders(); render();
   });
+}
+
+/* يشوف الطلبات الجديدة كل دقيقة من غير ما يزعج صاحب المتجر */
+async function pollOrders() {
+  if (!ordersLoaded || saving || document.hidden || $("#app").classList.contains("hidden") || document.activeElement?.closest("#orders")) return;
+  try {
+    const known = new Set(orders.map(o => o.id)), next = await DB.listOrders();
+    const added = next.filter(o => !known.has(o.id)).length;
+    orders = next;
+    renderOrders(); render();
+    if (added) toast(`🔔 وصلك ${num(added)} طلب جديد`);
+  } catch {}
 }
 
 function previewImages() {
@@ -178,12 +232,26 @@ function previewPictures() {
     ? `<figure><img src="${esc(pictures[k])}" alt=""><button type="button" aria-label="حذف الصورة">×</button></figure>` : "";
 }
 
+/* خانة كمية لكل تركيبة مقاس ولون */
+let variantValues = {};
+function renderVariants() {
+  const f = $("#productForm").elements, on = f.perVariant.checked;
+  const sizes = split(f.sizes.value), colors = split(f.colors.value);
+  $("#stockField").classList.toggle("hidden", on);
+  $("#variantGrid").classList.toggle("hidden", !on);
+  if (!on) return;
+  $("#variantGrid").innerHTML = sizes.length || colors.length ? variantKeys(sizes, colors).map(k =>
+    `<label>${esc(k.split("|").filter(Boolean).join(" · "))}<input data-variant="${esc(k)}" inputmode="numeric" placeholder="0" value="${esc(variantValues[k] ?? "")}"></label>`).join("")
+    : '<p class="hint">اكتب المقاسات أو الألوان الأول.</p>';
+}
+
 function openForm(p) {
   const f = $("#productForm");
   f.reset();
   editId = p?.id || "";
-  editBase = p ? p.base || { stock: p.stock, soldOut: p.soldOut } : null;
+  editBase = p ? p.base || { stock: p.stock, soldOut: p.soldOut, variants: { ...p.variants } } : null;
   images = [...(p?.images || [])];
+  formDirty = false;
   const cats = data.settings.categories.includes(p?.category) || !p?.category ? data.settings.categories : [p.category, ...data.settings.categories];
   f.elements.category.innerHTML = cats.map(c => `<option>${esc(c)}</option>`).join("");
   $("#formTitle").textContent = p ? "تعديل المنتج" : "منتج جديد";
@@ -195,6 +263,9 @@ function openForm(p) {
     f.elements.colors.value = p.colors.join("، ");
     for (const k of ["isNew", "hidden"]) f.elements[k].checked = p[k];
   }
+  f.elements.perVariant.checked = !!p && hasVariants(p);
+  variantValues = { ...p?.variants };
+  renderVariants();
   previewImages();
   f.classList.remove("hidden");
   f.scrollIntoView({ behavior: "smooth" });
@@ -220,10 +291,15 @@ async function enter() {
   data = await DB.load(true);
   if (!data.settings.name) return show("welcome");
   show("app");
+  const st = data.status || {}, left = st.daysLeft;
+  const note = st.active === false ? "⛔ اشتراك المتجر انتهى: المتجر مقفول قدام الزبائن ومش هتقدر تعدل لحد ما تجدد."
+    : typeof left === "number" && left <= 7 ? `⏳ الاشتراك هينتهي ${left === 0 ? "النهارده" : `بعد ${num(left)} يوم`}، جدد علشان المتجر ما يقفش.` : "";
+  $("#subNotice").textContent = note;
+  $("#subNotice").classList.toggle("hidden", !note);
   try { secret = await DB.getPrivate(); } catch (e) { secret = null; toast("تعذر تحميل أكواد الخصم والإشعارات: " + e.message); }
   $("#demo").classList.toggle("hidden", DB.mode !== "local");
   render();
-  fillSettings();
+  if (!settingsDirty) fillSettings();
   loadOrders();
 }
 
@@ -262,11 +338,11 @@ async function start() {
   };
   const logout = async () => {
     if (!$("#savebar").classList.contains("hidden") && !confirm("فيه تغييرات متحفظتش، تخرج؟")) return;
-    pending.clear(); removed.clear(); settingsDirty = false;
+    pending.clear(); removed.clear(); settingsDirty = false; formDirty = false;
     await DB.logout(); location.reload();
   };
   $("#logout").onclick = $("#welcomeLogout").onclick = logout;
-  addEventListener("beforeunload", e => { if (pending.size || removed.size || settingsDirty) e.preventDefault(); });
+  addEventListener("beforeunload", e => { if (pending.size || removed.size || settingsDirty || formDirty) e.preventDefault(); });
   $("#saveAll").onclick = async e => {
     if (saving) return;
     saving = true;
@@ -285,7 +361,7 @@ async function start() {
   };
   $("#discard").onclick = () => {
     if (!confirm("تلغي كل التغييرات اللي متحفظتش؟")) return;
-    pending.clear(); removed.clear(); settingsDirty = false;
+    pending.clear(); removed.clear(); settingsDirty = false; formDirty = false;
     $("#productForm").classList.add("hidden");
     fillSettings(); render();
   };
@@ -329,13 +405,25 @@ async function start() {
     if (b.dataset.tab === "reviews") loadReviews();
   });
 
-  $("#newProduct").onclick = () => openForm();
-  $("#cancel").onclick = () => $("#productForm").classList.add("hidden");
+  const discardForm = () => !formDirty || confirm("المنتج المفتوح فيه تعديلات، تسيبها؟");
+  $("#newProduct").onclick = () => { if (discardForm()) openForm(); };
+  $("#cancel").onclick = () => { formDirty = false; $("#productForm").classList.add("hidden"); };
+  $("#productForm").oninput = e => {
+    formDirty = true;
+    const t = e.target;
+    if (t.dataset.variant !== undefined) variantValues[t.dataset.variant] = t.value;
+    else if (["sizes", "colors", "perVariant"].includes(t.name)) renderVariants();
+  };
   $("#adminSearch").oninput = render;
   $("#images").onchange = async e => {
-    const input = e.target;
-    images.push(...await readImages(input.files, 1100));
+    const input = e.target, target = images;
+    formDirty = true;
+    busyImages++;
+    const added = await readImages(input.files, 1100);
+    busyImages--;
     input.value = "";
+    if (images !== target) return; // اتفتح منتج تاني وقت التحميل
+    images.push(...added);
     previewImages();
   };
   $("#preview").onclick = e => {
@@ -343,20 +431,39 @@ async function start() {
     if (!b) return;
     const [src] = images.splice(Number(b.dataset.i), 1);
     if (b.dataset.act === "main") images.unshift(src);
+    formDirty = true;
     previewImages();
   };
   $("#productForm").onsubmit = e => {
     e.preventDefault();
     const f = e.target.elements;
+    if (busyImages) return toast("استنى ثانية، الصور لسه بتتحمل");
+    const price = toNumber(f.price.value), oldPrice = f.oldPrice.value.trim() ? toNumber(f.oldPrice.value) : 0;
+    let stock = f.stock.value.trim() ? toNumber(f.stock.value) : "";
+    const variants = {};
+    if (f.perVariant.checked) {
+      const sizes = split(f.sizes.value), colors = split(f.colors.value);
+      if (!sizes.length && !colors.length) return toast("اكتب المقاسات أو الألوان الأول");
+      for (const k of variantKeys(sizes, colors)) {
+        const raw = String(variantValues[k] ?? "").trim(), n = raw ? toNumber(raw) : 0;
+        if (!Number.isInteger(n)) return toast("كل الكميات لازم تكون أرقام صحيحة");
+        variants[k] = n;
+      }
+      stock = Object.values(variants).reduce((a, n) => a + n, 0);
+    }
+    if (!(price > 0)) return toast("اكتب سعر صحيح أكبر من صفر");
+    if (Number.isNaN(oldPrice)) return toast("السعر قبل الخصم لازم يكون رقم");
+    if (stock !== "" && !Number.isInteger(stock)) return toast("الكمية لازم تكون رقم صحيح");
     const p = {
       id: editId || "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: f.name.value.trim(), category: f.category.value,
-      price: Number(f.price.value), oldPrice: Number(f.oldPrice.value) || 0, stock: f.stock.value === "" ? "" : Math.max(0, Math.floor(Number(f.stock.value))),
-      sizes: split(f.sizes.value), colors: split(f.colors.value), description: f.description.value.trim(),
-      base: editBase, images: [...images], isNew: f.isNew.checked, soldOut: f.stock.value !== "" && Number(f.stock.value) <= 0, hidden: f.hidden.checked
+      price, oldPrice, stock,
+      sizes: split(f.sizes.value), colors: split(f.colors.value), variants, description: f.description.value.trim(),
+      base: editBase, images: [...images], isNew: f.isNew.checked, soldOut: stock !== "" && stock <= 0, hidden: f.hidden.checked
     };
     if (!p.name) return toast("اكتب اسم المنتج");
     if (p.oldPrice && p.oldPrice <= p.price) return toast("السعر قبل الخصم لازم يكون أكبر من السعر");
     removed.delete(p.id);
+    formDirty = false;
     stage(p);
     $("#productForm").classList.add("hidden");
     toast("اضغط «حفظ الكل» لما تخلص");
@@ -365,17 +472,23 @@ async function start() {
     const b = e.target.closest("button");
     if (!b) return;
     const id = b.closest(".item").dataset.id, p = current().find(x => x.id === id);
-    if (b.dataset.act === "edit") return openForm(p);
+    if (b.dataset.act === "edit") return discardForm() && openForm(p);
     if (b.dataset.act === "undo") removed.delete(id);
     else {
       if (data.products.some(x => x.id === id)) { removed.add(id); pending.delete(id); }
       else pending.delete(id);
-      if (editId === id) $("#productForm").classList.add("hidden");
+      if (editId === id) { formDirty = false; $("#productForm").classList.add("hidden"); }
     }
     render();
   };
 
   $("#refreshOrders").onclick = e => loadOrders(e.target);
+  $("#orderSearch").oninput = renderOrders;
+  $("#orderFilters").onclick = e => {
+    const b = e.target.closest("button");
+    if (b) { orderFilter = b.dataset.status; renderOrders(); }
+  };
+  setInterval(pollOrders, 60000);
   $("#orders").onchange = e => {
     const id = e.target.closest(".order").dataset.id;
     const select = e.target;
@@ -385,13 +498,14 @@ async function start() {
   $("#orders").onclick = e => {
     const b = e.target.closest("button");
     if (!b) return;
+    if (b.dataset.act === "print") return printInvoice(orders.find(o => o.id === b.closest(".order").dataset.id));
     if (!confirm("حذف الطلب نهائيًا؟ لو الطلب لسه متشحنش، الكمية هترجع للمخزون.")) return;
     run(b, async () => { await DB.deleteOrder(b.closest(".order").dataset.id); await loadOrders(); });
   };
 
   $$("[data-image]").forEach(input => input.onchange = async () => {
     const key = input.dataset.image;
-    const [src] = await readImages(input.files, key === "logo" ? 300 : 1600, key === "logo" ? "image/png" : "image/jpeg");
+    const [src] = await readImages(input.files, key === "logo" ? 300 : 1600, key === "logo" ? "image/png" : "image/webp");
     input.value = "";
     if (src) { pictures[key] = src; previewPictures(); touchSettings(); }
   });

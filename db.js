@@ -13,7 +13,7 @@ const DB = (() => {
   ];
   function local(){let state={settings:{},products:SAMPLES,orders:[],pass:""};
     const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
-    return {mode:"local",async load(admin){return {settings:normalizeSettings(state.settings),products:state.products.filter(p=>admin||(!p.hidden&&!p.soldOut))}},
+    return {mode:"local",async load(admin){return {status:{active:true},settings:normalizeSettings(state.settings),products:state.products.filter(p=>admin||(!p.hidden&&!p.soldOut))}},
       async hasAccount(){return !!state.pass},async isLoggedIn(){return sessionStorage.getItem("shop_session")===state.pass&&!!state.pass},
       async register(p){state.pass=await hash(p);sessionStorage.setItem("shop_session",state.pass)},
       async login(_,p){if(await hash(p)!==state.pass)throw Error("كلمة السر غير صحيحة");sessionStorage.setItem("shop_session",state.pass)},
@@ -30,31 +30,59 @@ const DB = (() => {
     async function send(path,{method="GET",body,token,headers={}}={}){
       const h={apikey:KEY,...headers};if(token)h.Authorization="Bearer "+token;
       if(body!==undefined&&!(body instanceof Blob)){h["Content-Type"]="application/json";body=JSON.stringify(body)}
-      const r=await fetch(URL_+path,{method,headers:h,body,cache:"no-store"});const t=await r.text();let j;try{j=JSON.parse(t)}catch{}
-      if(!r.ok)throw Object.assign(Error(j?.message||j?.msg||"خطأ اتصال "+r.status),{status:r.status,code:j?.code});return j;
+      let r,t;
+      try{r=await fetch(URL_+path,{method,headers:h,body,cache:"no-store",signal:AbortSignal.timeout?.(body instanceof Blob?90000:25000)});t=await r.text()}
+      catch{throw Error("تعذر الاتصال، اتأكد من النت وجرّب تاني")}
+      let j;try{j=JSON.parse(t)}catch{}
+      if(!r.ok)throw Object.assign(Error(arabicError(j?.message||j?.msg||j?.error_description,r.status)),{status:r.status,code:j?.code});return j;
+    }
+    /* رسائل Supabase بالإنجليزي تتحول لعربي مفهوم */
+    function arabicError(m,status){
+      if(/[\u0600-\u06FF]/.test(m||""))return m;
+      if(/invalid login/i.test(m))return "الإيميل أو كلمة السر غير صحيحة";
+      if(/email not confirmed/i.test(m))return "الإيميل لسه متفعلش، فعّله من لوحة Supabase";
+      if(/different from the old/i.test(m))return "كلمة السر الجديدة لازم تكون غير القديمة";
+      if(/password/i.test(m))return "كلمة السر ضعيفة، اختار كلمة أطول";
+      if(/jwt|refresh token/i.test(m)||status===401)return "الجلسة انتهت، سجّل الدخول من جديد";
+      if(/row-level security/i.test(m))return "مفيش صلاحية، أو اشتراك المتجر انتهى";
+      if(status===429)return "محاولات كتير، استنى شوية وجرّب تاني";
+      if(status===413||/too large|maximum allowed size/i.test(m))return "الملف كبير جدًا";
+      return "حصل خطأ في الخادم ("+status+")";
     }
     let refreshing=null;
     async function token(){const s=read();if(!s)return null;if(Date.now()<s.until)return s.access;
       refreshing||=send("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:{refresh_token:s.refresh}}).then(n=>{write(n);return n.access_token}).catch(e=>{if([400,401,403].includes(e.status)){write(null);return null}throw e}).finally(()=>{refreshing=null});
       return refreshing}
-    async function owner(path,opts={}){const t=await token();if(!t)throw Error("سجّل الدخول من جديد");return send(path,{...opts,token:t})}
+    async function owner(path,opts={}){const t=await token();if(!t)throw Object.assign(Error("الجلسة انتهت، سجّل الدخول من جديد"),{expired:true});return send(path,{...opts,token:t})}
     async function shop(){if(!SLUG)throw Error("رابط المتجر ناقص. أضف ?shop=اسم-المتجر");const rows=await send("/rest/v1/shops?slug=eq."+encodeURIComponent(SLUG)+"&select=id,slug");if(!rows.length)throw Error("المتجر غير موجود");return rows[0]}
+    const CACHE="shop_cache:"+SLUG, TTL=180000; /* 3 دقايق */
+    const dropCache=()=>{try{localStorage.removeItem(CACHE)}catch{}};
     let SHOP=null;const shopId=async()=> (SHOP ||= await shop()).id;
     const prefix=async()=>`${URL_}/storage/v1/object/public/images/${await shopId()}/`;
-    async function upload(src){if(!src?.startsWith("data:"))return src;const b=await(await fetch(src)).blob(),name=`${await shopId()}/${newId("img")}.${b.type==="image/png"?"png":"jpg"}`;await owner("/storage/v1/object/images/"+name,{method:"POST",body:b,headers:{"Content-Type":b.type}});return URL_+"/storage/v1/object/public/images/"+name}
+    async function upload(src){if(!src?.startsWith("data:"))return src;const b=await(await fetch(src)).blob(),name=`${await shopId()}/${newId("img")}.${({"image/png":"png","image/webp":"webp"})[b.type]||"jpg"}`;await owner("/storage/v1/object/images/"+name,{method:"POST",body:b,headers:{"Content-Type":b.type,"cache-control":"max-age=31536000"}});return URL_+"/storage/v1/object/public/images/"+name}
     async function removeImages(urls){const pre=await prefix(),names=urls.filter(x=>x?.startsWith(pre)).map(x=>x.slice(pre.length));if(names.length)await owner("/storage/v1/object/images",{method:"DELETE",body:{prefixes:names}}).catch(()=>{})}
+    /* لو ملف 2-new-features.sql لسه متشغلش، المتجر يشتغل عادي */
+    const status=async t=>{try{return await send("/rest/v1/rpc/shop_status",{method:"POST",body:{p_shop_slug:SLUG},token:t})||{active:true}}catch(e){if(e.status===404)return {active:true};throw e}};
     const settings=async()=>{const sid=await shopId(),r=await send("/rest/v1/settings?shop_id=eq."+sid+"&select=data");return r[0]?.data||{}};
-    const must=async p=>{const r=await p;if(!r?.length)throw Error("مفيش صلاحية للمتجر ده");return r};
+    const must=async p=>{const r=await p;if(!r?.length)throw Error("مفيش صلاحية، أو اشتراك المتجر انتهى");return r};
     return {mode:"remote",
-      async load(admin){const sid=await shopId(),[s,p]=await Promise.all([settings(),send("/rest/v1/products?shop_id=eq."+sid+"&select=id,data&order=created_at.desc&limit=1000")]);return {settings:normalizeSettings(s),products:p.map(x=>normalizeProduct({...x.data,id:x.id})).filter(x=>admin||(!x.hidden&&!x.soldOut))}},
+      async load(admin){
+        let c=null;if(admin)dropCache();else try{c=JSON.parse(localStorage.getItem(CACHE))}catch{}
+        if(c&&Date.now()-c.t<TTL)SHOP={id:c.id};
+        else{const sid=await shopId(),[st,s,p]=await Promise.all([status(admin?await token():undefined),settings(),send("/rest/v1/products?shop_id=eq."+sid+"&select=id,data&order=created_at.desc&limit=1000")]);c={t:Date.now(),id:sid,s,p,st};if(!admin&&st.active!==false)try{localStorage.setItem(CACHE,JSON.stringify(c))}catch{}}
+        const {s,p,st={active:true}}=c;return {status:st,settings:normalizeSettings(s),products:p.map(x=>normalizeProduct({...x.data,id:x.id})).filter(x=>admin||(!x.hidden&&!x.soldOut))}},
       async hasAccount(){return true},
       async isLoggedIn(){const t=await token();if(!t)return false;const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:await shopId()},token:t});if(ok!==true)write(null);return ok===true},
       async login(email,password){const s=await send("/auth/v1/token?grant_type=password",{method:"POST",body:{email,password}});const sid=await shopId();const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:sid},token:s.access_token});if(ok!==true)throw Error("الحساب غير مخصص لإدارة هذا المتجر");write(s)},
       async logout(){write(null)},async changePassword(password){await owner("/auth/v1/user",{method:"PUT",body:{password}})},
       async saveSettings(v){const sid=await shopId(),old=await settings(),next={...v,logo:await upload(v.logo),heroImage:await upload(v.heroImage)};await must(owner("/rest/v1/settings",{method:"POST",body:{shop_id:sid,data:next},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}));await removeImages([old.logo,old.heroImage].filter(x=>x!==next.logo&&x!==next.heroImage));return next},
-      async saveProduct(p){const sid=await shopId(),old=p.id?(await owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id)+"&select=data"))[0]?.data:null;const {base,...q}=p;if(old&&base&&q.stock===base.stock){q.stock=old.stock??"";if(q.soldOut===base.soldOut)q.soldOut=!!old.soldOut}const imgs=[];for(const x of p.images)imgs.push(await upload(x));const n={...q,id:q.id||newId("p"),images:imgs};const {id,...data}=n;try{await must(owner("/rest/v1/products",{method:"POST",body:{shop_id:sid,id,data},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}))}catch(e){if(e.status)await removeImages(imgs.filter((x,i)=>x!==p.images[i]));throw e}await removeImages((old?.images||[]).filter(x=>!imgs.includes(x)));return n},
+      async saveProduct(p){const sid=await shopId(),old=p.id?(await owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id)+"&select=data"))[0]?.data:null;const {base,...q}=p;
+        /* الكميات اللي صاحب المتجر ملمسهاش تفضل زي ما هي في السيرفر (ممكن يكون اتباع منها) */
+        if(hasVariants(q)){if(old&&base){for(const k in q.variants)if(k in (base.variants||{})&&q.variants[k]===base.variants[k]&&old.variants?.[k]!==undefined)q.variants[k]=old.variants[k]}
+          q.stock=Object.values(q.variants).reduce((a,n)=>a+n,0);q.soldOut=q.stock<=0}
+        else if(old&&base&&!hasVariants(base)&&q.stock===base.stock){q.stock=old.stock??"";if(q.soldOut===base.soldOut)q.soldOut=!!old.soldOut}const imgs=[];for(const x of p.images)imgs.push(await upload(x));const n={...q,id:q.id||newId("p"),images:imgs};const {id,...data}=n;try{await must(owner("/rest/v1/products",{method:"POST",body:{shop_id:sid,id,data},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}))}catch(e){if(e.status)await removeImages(imgs.filter((x,i)=>x!==p.images[i]));throw e}await removeImages((old?.images||[]).filter(x=>!imgs.includes(x)));return n},
       async deleteProduct(p){const sid=await shopId();await must(owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id),{method:"DELETE",headers:{Prefer:"return=representation"}}));await removeImages(p.images)},
-      async createOrder(items,customer){return send("/rest/v1/rpc/create_order",{method:"POST",body:{p_shop_slug:SLUG,p_items:items,p_customer:customer}}).catch(e=>{if(e.status>=400&&e.status<500)e.rejected=true;throw e})},
+      async createOrder(items,customer){return send("/rest/v1/rpc/create_order",{method:"POST",body:{p_shop_slug:SLUG,p_items:items,p_customer:customer}}).catch(e=>{if(e.status>=400&&e.status<500)e.rejected=true;throw e}).finally(dropCache)},
       async reviews(pid){return send("/rest/v1/rpc/product_reviews",{method:"POST",body:{p_shop_slug:SLUG,p_product:pid}})},
       async addReview(pid,no,mobile,stars,comment){return send("/rest/v1/rpc/add_review",{method:"POST",body:{p_shop_slug:SLUG,p_product:pid,p_no:no,p_mobile:mobile,p_stars:stars,p_comment:comment}})},
       async listReviews(){const sid=await shopId();return owner("/rest/v1/reviews?shop_id=eq."+sid+"&select=id,product_id,name,stars,comment&order=created_at.desc&limit=200")},

@@ -2,23 +2,36 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#141312">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="تسوّق أونلاين واطلب بسهولة مع توصيل للمحافظات.">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: data:; object-src 'none'; base-uri 'self'">
   <title>المتجر</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=16">
 </head>
-<body>
+<body class="shop">
+  <a class="skip" href="#products">انتقل للمنتجات</a>
   <div class="announcement hidden" id="announcement"></div>
-  <header class="site-header">
-    <button class="icon-btn mobile-menu" id="menuBtn" aria-label="القائمة">☰</button>
-    <a class="brand" href="#home" data-store-name></a>
-    <nav id="mainNav"></nav>
-    <div class="head-actions">
-      <button class="icon-btn fav-toggle" id="favFilter" aria-label="المفضلة">♡</button>
-      <button class="cart-trigger" id="cartOpen">الحقيبة <b id="cartCount">٠</b></button>
+
+  <header class="site-header" id="header">
+    <div class="header-row">
+      <button class="icon-btn mobile-only" id="menuBtn" aria-label="القائمة" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg></button>
+      <a class="brand" href="#home" data-store-name></a>
+      <label class="search-box">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="ابحث عن منتج..." aria-label="بحث" autocomplete="off" enterkeyhint="search">
+      </label>
+      <div class="head-actions">
+        <button class="icon-btn fav-toggle desktop-only" id="favFilter" aria-label="المفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-10.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8 2.5C20 15.100 12 20 12 20z"/></svg><b class="badge hidden" data-fav-count></b></button>
+        <button class="icon-btn" id="cartOpen" aria-label="حقيبة المشتريات"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3"/></svg><b class="badge hidden" id="cartCount">٠</b></button>
+      </div>
     </div>
+    <nav id="mainNav" aria-label="الأقسام"></nav>
   </header>
 
   <main>
@@ -32,68 +45,104 @@
       <div class="hero-art" id="heroArt"></div>
     </section>
 
+    <section class="cat-strip" id="cats" aria-label="تسوّق حسب القسم"></section>
+
     <section class="benefits">
-      <div><i>🚚</i><strong>توصيل للمحافظات</strong><span id="deliveryNote">نأكد معك التفاصيل</span></div>
-      <div><i>✨</i><strong>اختيارات متنوعة</strong><span>مقاسات وألوان متعددة</span></div>
-      <div><i>💬</i><strong>طلب سهل وسريع</strong><span>عن طريق واتساب</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg><strong>توصيل للمحافظات</strong><span id="deliveryNote">نأكد معك التفاصيل</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.400 9.3l6-.7z"/></svg><strong>اختيارات متنوعة</strong><span>مقاسات وألوان متعددة</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><strong>طلب سهل وسريع</strong><span>وتأكيد على واتساب</span></div>
+    </section>
+
+    <section class="rail-section hidden" id="dealsSection">
+      <div class="rail-head"><h2>أقوى العروض</h2><button class="link" data-more="sale">عرض الكل ←</button></div>
+      <div class="rail" id="deals"></div>
+    </section>
+
+    <section class="rail-section hidden" id="freshSection">
+      <div class="rail-head"><h2>وصل حديثًا</h2><button class="link" data-more="">عرض الكل ←</button></div>
+      <div class="rail" id="fresh"></div>
     </section>
 
     <section class="products-section" id="products">
       <div class="section-heading">
-        <div><p class="eyebrow">اختياراتنا لك</p><h2>المنتجات</h2></div>
-        <div class="tools">
-          <input id="search" type="search" placeholder="ابحث عن منتج..." aria-label="بحث">
-          <select id="sort" aria-label="ترتيب">
-            <option value="">الأحدث</option>
-            <option value="low">الأقل سعرًا</option>
-            <option value="high">الأعلى سعرًا</option>
-            <option value="sale">الخصومات أولًا</option>
-          </select>
-        </div>
+        <h2 id="gridTitle">كل المنتجات</h2>
+        <span class="count" id="resultCount"></span>
       </div>
-      <div class="filters" id="filters"></div>
+      <div class="filter-bar">
+        <div class="filters" id="filters"></div>
+        <select id="sort" aria-label="ترتيب">
+          <option value="">الأحدث</option>
+          <option value="low">الأقل سعرًا</option>
+          <option value="high">الأعلى سعرًا</option>
+          <option value="sale">الخصومات أولًا</option>
+        </select>
+      </div>
       <div class="product-grid" id="grid"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
-      <p class="empty hidden" id="empty">لا توجد منتجات مطابقة حاليًا.</p>
+      <div class="empty hidden" id="empty"><p id="emptyText">لا توجد منتجات مطابقة حاليًا.</p><button class="button hidden" id="resetFilters">عرض كل المنتجات</button></div>
+      <div class="more"><button class="button hidden" id="loadMore">عرض المزيد</button></div>
     </section>
 
     <section class="info hidden" id="info"></section>
 
     <section class="track" id="track">
       <h2>تتبع طلبك</h2>
-      <form id="trackForm"><input name="no" inputmode="numeric" placeholder="رقم الطلب"><input name="mobile" type="tel" placeholder="رقم الموبايل"><button class="button dark">تتبع</button></form>
-      <div id="trackResult"></div>
+      <p>اكتب رقم الطلب ورقم الموبايل اللي طلبت بيه.</p>
+      <form id="trackForm" novalidate>
+        <input name="no" inputmode="numeric" placeholder="رقم الطلب" aria-label="رقم الطلب">
+        <input name="mobile" type="tel" placeholder="رقم الموبايل" aria-label="رقم الموبايل">
+        <button class="button dark">تتبع</button>
+      </form>
+      <div id="trackResult" aria-live="polite"></div>
     </section>
 
     <section class="contact-strip" id="contact">
       <div><h2>محتاج مساعدة في المقاس؟</h2><p>ابعت لنا على واتساب ونرد عليك.</p></div>
-      <button class="button light" id="contactBtn">تواصل عبر واتساب</button>
+      <button class="button dark" id="contactBtn">تواصل عبر واتساب</button>
     </section>
-  <noscript><p style="text-align:center">فعّل JavaScript علشان تقدر تتصفح المتجر.</p></noscript>
+    <noscript><p style="text-align:center">فعّل JavaScript علشان تقدر تتصفح المتجر.</p></noscript>
   </main>
 
   <footer>
-    <span class="brand" data-store-name></span>
-    <div class="social" id="social"></div>
-    <a href="#home">لأعلى الصفحة ↑</a>
+    <div class="foot-col"><span class="brand" data-store-name></span><div class="social" id="social"></div></div>
+    <div class="foot-col"><h4>الأقسام</h4><div id="footCats"></div></div>
+    <div class="foot-col"><h4>خدمة العملاء</h4><a href="#track">تتبع طلبك</a><a href="#contact">تواصل معنا</a><a href="#home">لأعلى الصفحة ↑</a></div>
   </footer>
 
+  <nav class="tabbar" aria-label="التنقل السريع">
+    <a href="#home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg><span>الرئيسية</span></a>
+    <button data-tab="menu"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg><span>الأقسام</span></button>
+    <button data-tab="fav"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-10.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8 2.5C20 15.100 12 20 12 20z"/></svg><span>المفضلة</span><b class="badge hidden" data-fav-count></b></button>
+    <button data-tab="cart"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3"/></svg><span>الحقيبة</span><b class="badge hidden" id="tabCount"></b></button>
+  </nav>
+
   <div class="overlay" id="overlay"></div>
-  <aside class="drawer" id="drawer" aria-label="حقيبة المشتريات">
-    <div class="drawer-head"><h3>حقيبة المشتريات</h3><button class="icon-btn" id="cartClose" aria-label="إغلاق">×</button></div>
+
+  <aside class="side-menu" id="sideMenu" aria-label="القائمة">
+    <div class="drawer-head"><h3>الأقسام</h3><button class="icon-btn" id="menuClose" aria-label="إغلاق">×</button></div>
+    <div id="menuLinks"></div>
+  </aside>
+
+  <aside class="drawer" id="drawer" aria-label="حقيبة المشتريات" data-step="bag">
+    <div class="drawer-head">
+      <button class="icon-btn hidden" id="stepBack" aria-label="رجوع للحقيبة">→</button>
+      <h3 id="drawerTitle">حقيبة المشتريات</h3>
+      <button class="icon-btn" id="cartClose" aria-label="إغلاق">×</button>
+    </div>
+    <div class="ship-bar hidden" id="shipBar"><p id="shipText"></p><i><b id="shipFill"></b></i></div>
     <div class="drawer-body">
       <div id="cartItems"></div>
       <form id="orderForm" class="order-form" novalidate>
         <h4>بيانات التوصيل</h4>
-        <input name="name" placeholder="الاسم" autocomplete="name" maxlength="80">
-        <input name="mobile" type="tel" placeholder="رقم الموبايل" autocomplete="tel" maxlength="15">
+        <input name="name" placeholder="الاسم" aria-label="الاسم" autocomplete="name" maxlength="80">
+        <input name="mobile" type="tel" placeholder="رقم الموبايل" aria-label="رقم الموبايل" inputmode="tel" autocomplete="tel" maxlength="25">
         <select name="gov" aria-label="المحافظة"><option value="">اختار المحافظة</option></select>
-        <input name="address" placeholder="العنوان بالتفصيل" autocomplete="street-address" maxlength="300">
-        <textarea name="notes" rows="2" placeholder="ملاحظات (اختياري)" maxlength="500"></textarea>
-        <div class="coupon"><input name="coupon" placeholder="كود الخصم (لو معاك)" maxlength="20"><button type="button" class="button" id="applyCoupon">تطبيق</button></div>
+        <input name="address" placeholder="العنوان بالتفصيل" aria-label="العنوان" autocomplete="street-address" maxlength="300">
+        <textarea name="notes" rows="2" placeholder="ملاحظات (اختياري)" aria-label="ملاحظات" maxlength="500"></textarea>
+        <div class="coupon"><input name="coupon" placeholder="كود الخصم (لو معاك)" aria-label="كود الخصم" maxlength="20" autocomplete="off"><button type="button" class="button" id="applyCoupon">تطبيق</button></div>
         <h4>طريقة الدفع</h4>
         <div id="payMethods" class="pay-methods"></div>
         <p id="payHint" class="pay-hint"></p>
-        <input name="payFrom" class="hidden" type="tel" placeholder="رقم فودافون كاش اللي هتحوّل منه" maxlength="11">
+        <input name="payFrom" class="hidden" type="tel" inputmode="tel" placeholder="رقم المحفظة (سيبه فاضي لو نفس رقمك)" aria-label="رقم المحفظة" maxlength="25">
       </form>
     </div>
     <div class="drawer-foot">
@@ -101,19 +150,19 @@
       <div class="line hidden" id="discountLine"><span>الخصم</span><span id="discount"></span></div>
       <div class="line"><span>التوصيل</span><span id="delivery"></span></div>
       <div class="line total"><span>الإجمالي</span><strong id="total"></strong></div>
-      <button class="button dark full" id="checkout">تأكيد الطلب</button>
+      <button class="button dark full" id="checkout">إتمام الطلب</button>
     </div>
   </aside>
 
-  <div class="modal" id="modal" role="dialog" aria-modal="true">
+  <div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="تفاصيل المنتج">
     <button class="modal-close" id="modalClose" aria-label="إغلاق">×</button>
     <div id="detail"></div>
   </div>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js?v=6"></script>
-  <script src="common.js?v=13"></script>
-  <script src="db.js?v=13"></script>
-  <script src="app.js?v=13"></script>
+  <script src="config.js?v=16"></script>
+  <script src="common.js?v=16"></script>
+  <script src="db.js?v=16"></script>
+  <script src="app.js?v=16"></script>
 </body>
 </html>

@@ -24,7 +24,13 @@ const safeImage = src => typeof src === "string" &&
 const safeLink = url => /^https?:\/\/[^\s"'<>]+$/i.test(url || "") ? url : "";
 
 /* تحويل الأرقام العربية، وتوحيد الحروف علشان البحث يلاقي «احذيه» = «أحذية» */
-const latinDigits = v => String(v || "").replace(/[٠-٩]/g, c => "٠١٢٣٤٥٦٧٨٩".indexOf(c));
+const latinDigits = v => String(v || "").replace(/[٠-٩۰-۹]/g, c => c.charCodeAt(0) & 15);
+/* يقبل رقم الموبايل بأي شكل: عربي، مسافات، +20، 0020، أو من غير الصفر */
+const localMobile = v => {
+  let d = latinDigits(v).replace(/\D/g, "").replace(/^00/, "");
+  if (d.length > 11 && d.startsWith("20")) d = d.slice(2);
+  return d.length === 10 && d[0] === "1" ? "0" + d : d;
+};
 const normalizeText = v => latinDigits(v).toLowerCase().replace(/[\u064B-\u0652ـ]/g, "")
   .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").trim();
 
@@ -41,7 +47,7 @@ const SHAPES = {
   "أحذية": '<path d="M20 68l26 2c10 16 32 14 46 18 12 3 16 8 16 18H20z"/>',
   "إكسسوارات": '<path d="M30 52h60l8 58H22z"/><path d="M45 60V42c0-20 30-20 30 0v18" fill="none" stroke="currentColor" stroke-width="6"/>'
 };
-const art = cat => `<svg class="art" viewBox="0 0 120 135" fill="currentColor" aria-hidden="true">${SHAPES[cat] || SHAPES["إكسسوارات"]}</svg>`;
+const art = cat => `<svg class="art" viewBox="0 0 120 135" fill="currentColor" aria-hidden="true">${Object.hasOwn(SHAPES, cat) ? SHAPES[cat] : SHAPES["إكسسوارات"]}</svg>`;
 
 const GOVS = "القاهرة،الجيزة،الإسكندرية،القليوبية،الدقهلية،الشرقية،الغربية،المنوفية،البحيرة،كفر الشيخ،دمياط،بورسعيد،الإسماعيلية،السويس،الفيوم،بني سويف،المنيا،أسيوط،سوهاج،قنا،الأقصر،أسوان،البحر الأحمر،الوادي الجديد،مطروح،شمال سيناء،جنوب سيناء".split("،");
 /* سطر لكل محافظة: القاهرة=60 */
@@ -57,10 +63,16 @@ function normalizeSettings(raw) {
   s.logo = safeImage(s.logo); s.heroImage = safeImage(s.heroImage);
   return s;
 }
+/* كمية لكل مقاس ولون: {"M|أسود": 3} */
+const variantKey = (size, color) => `${size || ""}|${color || ""}`;
+const variantKeys = (sizes, colors) => (sizes.length ? sizes : [""]).flatMap(s => (colors.length ? colors : [""]).map(c => variantKey(s, c)));
+const hasVariants = p => !!p.variants && Object.keys(p.variants).length > 0;
+const cleanVariants = v => Object.fromEntries(Object.entries(v && typeof v === "object" ? v : {}).map(([k, n]) => [k, Math.max(0, Math.floor(Number(n)) || 0)]));
+
 function normalizeProduct(p) {
   return {
     id: String(p.id).replace(/[^\w-]/g, ""), name: String(p.name || ""), price: Number(p.price) || 0, oldPrice: Number(p.oldPrice) || 0,
-    category: String(p.category || ""), sizes: list(p.sizes), colors: list(p.colors), description: String(p.description || ""),
+    category: String(p.category || ""), sizes: list(p.sizes), colors: list(p.colors), variants: cleanVariants(p.variants), description: String(p.description || ""),
     images: list(p.images).filter(safeImage), stock: p.stock === "" || p.stock == null ? "" : Math.max(0, Math.floor(Number(p.stock)) || 0), soldOut: !!p.soldOut || String(p.stock) === "0", isNew: !!p.isNew, hidden: !!p.hidden
   };
 }
@@ -80,6 +92,9 @@ function applyBrand(s) {
     el.append(s.name || DEFAULT_NAME);
   });
 }
+
+/* رقم مكتوب بأي لوحة مفاتيح (عربي أو إنجليزي) */
+const toNumber = v => { const t = latinDigits(v).replace(/[,٬\s]/g, "").replace("٫", "."); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
 
 let toastTimer;
 function toast(msg) {

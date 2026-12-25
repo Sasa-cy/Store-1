@@ -4,10 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: data:; object-src 'none'; base-uri 'self'">
   <title>لوحة صاحب المتجر</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="style.css?v=13">
-  <link rel="stylesheet" href="admin.css?v=13">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="admin.css?v=16">
 </head>
 <body class="panel">
   <form class="login hidden" id="auth" novalidate>
@@ -32,11 +37,12 @@
       <span class="brand" data-store-name></span>
       <div><a class="button" href="index.html" id="openStore" target="_blank">فتح المتجر</a> <button class="button" id="copyLink">نسخ رابط الزبائن</button> <button class="button" id="logout">خروج</button></div>
     </header>
+    <div class="demo hidden" id="subNotice" role="alert"></div>
     <div class="demo hidden" id="demo">⚠️ وضع التجربة: التعديلات محفوظة على المتصفح ده بس. علشان تظهر لكل الزبائن اربط قاعدة البيانات.</div>
     <div class="stats" id="stats"></div>
     <div class="filters tabs">
       <button class="filter active" data-tab="products">المنتجات</button>
-      <button class="filter" data-tab="orders">الطلبات</button>
+      <button class="filter" data-tab="orders">الطلبات <b class="tab-badge hidden" id="newBadge"></b></button>
       <button class="filter" data-tab="report">التقارير</button>
       <button class="filter" data-tab="reviews">التقييمات</button>
       <button class="filter" data-tab="settings">إعدادات المتجر</button>
@@ -48,11 +54,13 @@
         <h3 id="formTitle"></h3>
         <label>اسم المنتج<input name="name" maxlength="120" required></label>
         <label>القسم<select name="category"></select></label>
-        <label>السعر بالجنيه<input name="price" type="number" min="0" step="any" required></label>
-        <label>السعر قبل الخصم (اختياري)<input name="oldPrice" type="number" min="0" step="any"></label>
-        <label>الكمية المتاحة (فارغ = بدون حد)<input name="stock" type="number" min="0" step="1"></label>
+        <label>السعر بالجنيه<input name="price" inputmode="decimal" autocomplete="off" required></label>
+        <label>السعر قبل الخصم (اختياري)<input name="oldPrice" inputmode="decimal" autocomplete="off"></label>
+        <label id="stockField">الكمية المتاحة (فارغ = بدون حد)<input name="stock" inputmode="numeric" autocomplete="off"></label>
         <label>المقاسات (افصل بفاصلة)<input name="sizes" placeholder="S، M، L"></label>
         <label>الألوان (افصل بفاصلة)<input name="colors" placeholder="أسود، أبيض"></label>
+        <label class="check wide"><input type="checkbox" name="perVariant"> كمية مستقلة لكل مقاس ولون</label>
+        <div id="variantGrid" class="variant-grid wide hidden"></div>
         <label class="wide">الوصف<textarea name="description" rows="3" maxlength="1500"></textarea></label>
         <label class="wide">صور المنتج (اضغط ★ علشان تخلي الصورة رئيسية)<input id="images" type="file" accept="image/*" multiple></label>
         <div id="preview" class="preview wide"></div>
@@ -64,7 +72,8 @@
     </section>
 
     <section data-section="orders" class="hidden">
-      <div class="toolbar"><button class="button" id="refreshOrders">تحديث</button></div>
+      <div class="toolbar"><input id="orderSearch" type="search" placeholder="رقم الطلب أو الاسم أو الموبايل" aria-label="بحث في الطلبات"><button class="button" id="refreshOrders">تحديث</button></div>
+      <div class="filters" id="orderFilters"></div>
       <p class="demo">⚠️ يجب إزالة الطلبات المكتملة حتى لا تمتلئ المساحة. نزّل نسخة احتياطية الأول، لأن الطلب المحذوف بيتشال من تقرير المبيعات.</p>
       <div id="orders"></div>
     </section>
@@ -105,8 +114,8 @@
         <p class="wide hint">العربون بيتحوّل على فودافون كاش أو المحفظة. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
 
         <h3>التوصيل والتواصل</h3>
-        <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" type="number" min="0"></label>
-        <label>توصيل مجاني للطلبات من (اختياري)<input name="freeOver" type="number" min="0"></label>
+        <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" inputmode="decimal" autocomplete="off"></label>
+        <label>توصيل مجاني للطلبات من (اختياري)<input name="freeOver" inputmode="decimal" autocomplete="off"></label>
         <label class="wide">أسعار المحافظات (سطر لكل محافظة، والباقي بالسعر العام)<textarea name="zones" rows="4" placeholder="القاهرة=60&#10;أسوان=100"></textarea></label>
         <label>رابط فيسبوك<input name="facebook" type="url" dir="ltr" placeholder="https://"></label>
         <label>رابط إنستجرام<input name="instagram" type="url" dir="ltr" placeholder="https://"></label>
@@ -136,9 +145,10 @@
 
   <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js?v=6"></script>
-  <script src="common.js?v=13"></script>
-  <script src="db.js?v=13"></script>
-  <script src="admin.js?v=13"></script>
+  <div id="invoice"></div>
+  <script src="config.js?v=16"></script>
+  <script src="common.js?v=16"></script>
+  <script src="db.js?v=16"></script>
+  <script src="admin.js?v=16"></script>
 </body>
 </html>
