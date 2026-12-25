@@ -612,6 +612,8 @@ function bind() {
     if (!link) return;
     const cat = link.dataset.cat, target = link.getAttribute("href");
     if (cat) setCategory(cat);
+    /* الرئيسية تخرج من المفضلة والبحث، لأنهم بيخفوا أعلى الصفحة */
+    if (target === "#home" && (favOnly || $("#search").value)) setCategory("الكل");
     /* تنقل داخل الصفحة من غير ما يملا تاريخ المتصفح */
     if (!target) return;
     e.preventDefault();
@@ -628,6 +630,9 @@ function bind() {
   $("#search").oninput = () => {
     clearTimeout(typing);
     typing = setTimeout(() => {
+      /* البحث يدور في كل المنتجات، مش في القسم أو المفضلة بس */
+      const q = $("#search").value;
+      if (q.trim() && (category !== "الكل" || favOnly)) { setCategory("الكل"); $("#search").value = q; }
       refreshList(false);
       if ($("#search").value.trim()) $("#products").scrollIntoView({ behavior: "instant" });
     }, 180);
@@ -643,7 +648,7 @@ function bind() {
   $("#loadMore").onclick = loadMore;
   if ("IntersectionObserver" in window) new IntersectionObserver(x => { if (x[0].isIntersecting) loadMore(); }, { rootMargin: "400px" }).observe($("#loadMore"));
 
-  const showFavs = () => { $("#search").value = ""; setFavOnly(!favOnly); $("#products").scrollIntoView(); };
+  const showFavs = () => { const on = !favOnly; setCategory("الكل"); setFavOnly(on); $("#products").scrollIntoView(); };
   const openCart = () => { buyNow = null; setStep("bag"); renderCart(); openLayer("#drawer"); };
   $("#favFilter").onclick = showFavs;
   $("#menuBtn").onclick = () => openLayer("#sideMenu");
