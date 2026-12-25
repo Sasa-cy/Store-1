@@ -6,13 +6,15 @@
   <meta name="theme-color" content="#ffffff">
   <meta name="description" content="تسوّق أونلاين واطلب بسهولة مع توصيل للمحافظات.">
   <meta name="referrer" content="strict-origin-when-cross-origin">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: data:; object-src 'none'; base-uri 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://connect.facebook.net https://analytics.tiktok.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https: http:; connect-src 'self' https: data:; object-src 'none'; base-uri 'self'">
+  <meta property="og:title" content="تسوّق أونلاين">
+  <meta property="og:description" content="اطلب بسهولة مع توصيل للمحافظات">
   <title>المتجر</title>
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=16">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=21">
 </head>
 <body class="shop">
   <a class="skip" href="#products">انتقل للمنتجات</a>
@@ -49,7 +51,7 @@
 
     <section class="benefits">
       <div><svg viewBox="0 0 24 24"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg><strong>توصيل للمحافظات</strong><span id="deliveryNote">نأكد معك التفاصيل</span></div>
-      <div><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.400 9.3l6-.7z"/></svg><strong>اختيارات متنوعة</strong><span>مقاسات وألوان متعددة</span></div>
+      <div><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6-5.3-3-5.3 3 1.2-6L3.400 9.3l6-.7z"/></svg><strong id="benefit"></strong></div>
       <div><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><strong>طلب سهل وسريع</strong><span>وتأكيد على واتساب</span></div>
     </section>
 
@@ -160,9 +162,9 @@
   </div>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js?v=16"></script>
-  <script src="common.js?v=16"></script>
-  <script src="db.js?v=16"></script>
-  <script src="app.js?v=16"></script>
+  <script src="config.js?v=21"></script>
+  <script src="common.js?v=21"></script>
+  <script src="db.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>

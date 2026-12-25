@@ -13,7 +13,7 @@ const readStore = (key, fallback) => { try { return JSON.parse(localStorage.getI
 const readList = key => { const v = readStore(key, []); return Array.isArray(v) ? v.filter(Boolean) : []; };
 const writeStore = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} };
 const findProduct = id => data.products.find(p => p.id === id);
-const picture = (p, lazy = true) => p.images[0] ? `<img src="${esc(p.images[0])}" alt="${esc(p.name)}"${lazy ? ' loading="lazy"' : ""} decoding="async">` : art(p.category);
+const picture = (p, lazy = true) => p.images[0] ? `<img src="${esc(thumbOf(p.images[0]))}" alt="${esc(p.name)}"${lazy ? ' loading="lazy"' : ""} decoding="async">` : art(p.category);
 const onSale = p => p.oldPrice > p.price;
 const discountOf = p => Math.round((1 - p.price / p.oldPrice) * 100);
 const priceHtml = p => `<b>${money(p.price)}</b>${onSale(p) ? ` <s>${money(p.oldPrice)}</s>` : ""}`;
@@ -31,7 +31,36 @@ const heartIcon = '<svg viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-10.8A4.4 4.
 /* الصور تظهر بنعومة أول ما تحمل */
 const imageReady = e => { if (e.target.tagName === "IMG") e.target.classList.add("loaded"); };
 document.addEventListener("load", imageReady, true);
-document.addEventListener("error", imageReady, true);
+document.addEventListener("error", e => {
+  const img = e.target;
+  /* لو المصغرة مش موجودة نعرض الكبيرة */
+  if (img.tagName === "IMG" && img.src.includes("_th.")) img.src = img.src.replace("_th.", "_ht.");
+  else imageReady(e);
+}, true);
+
+let pixelsOn = false;
+const addScript = src => document.head.append(Object.assign(document.createElement("script"), { async: true, src }));
+function startPixels(s) {
+  if (pixelsOn) return;
+  pixelsOn = true;
+  if (/^\d+$/.test(s.fbPixel)) {
+    const f = window.fbq = function () { f.callMethod ? f.callMethod.apply(f, arguments) : f.queue.push(arguments); };
+    f.queue = []; f.loaded = true; f.version = "2.0";
+    addScript("https://connect.facebook.net/en_US/fbevents.js");
+    f("init", s.fbPixel); f("track", "PageView");
+  }
+  if (/^[A-Z0-9]+$/i.test(s.ttPixel)) {
+    const id = s.ttPixel, src = "https://analytics.tiktok.com/i18n/pixel/events.js", q = window.ttq = [];
+    window.TiktokAnalyticsObject = "ttq";
+    q.track = (...a) => q.push(["track", ...a]); q.page = () => q.push(["page"]);
+    q._i = { [id]: Object.assign([], { _u: src }) }; q._t = { [id]: Date.now() }; q._o = { [id]: {} };
+    addScript(`${src}?sdkid=${id}&lib=ttq`); q.page();
+  }
+}
+const pixel = (fb, tt, value) => {
+  const data = value === undefined ? {} : { value, currency: "EGP" };
+  window.fbq?.("track", fb, data); window.ttq?.track(tt, data);
+};
 
 function applySettings() {
   const s = data.settings;
@@ -42,6 +71,15 @@ function applySettings() {
   $("#announcement").textContent = s.announcement;
   $("#announcement").classList.toggle("hidden", !s.announcement);
   $("#heroTitle").textContent = s.heroTitle;
+  $(".eyebrow").textContent = s.eyebrow;
+  $("#benefit").textContent = s.benefit;
+  $("#contact h2").textContent = s.helpTitle;
+  $("#contact p").textContent = s.helpText;
+  startPixels(s);
+  $(".pay-chips")?.remove();
+  $("footer").insertAdjacentHTML("beforeend", `<div class="pay-chips">${payMethods(s).map(k => `<span>${PAY[k]}</span>`).join("")}</div>`);
+  $(".wa-float")?.remove();
+  if (waNumber(s.phone)) document.body.insertAdjacentHTML("beforeend", `<a class="wa-float" href="https://wa.me/${waNumber(s.phone)}" target="_blank" rel="noopener" aria-label="تواصل على واتساب"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.700z"/></svg></a>`);
   $("#heroText").textContent = s.heroText;
   $("#home").classList.toggle("has-image", !!s.heroImage);
   $("#heroArt").innerHTML = s.heroImage
@@ -56,7 +94,7 @@ function applySettings() {
   $("#filters").innerHTML = ["الكل", ...s.categories].map(c => `<button class="filter${c === category ? " active" : ""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
   $("#cats").innerHTML = s.categories.map(c => {
     const p = data.products.find(x => x.category === c && x.images[0]);
-    return `<a href="#products" data-cat="${esc(c)}"><span>${p ? `<img src="${esc(p.images[0])}" alt="" loading="lazy">` : art(c)}</span>${esc(c)}</a>`;
+    return `<a href="#products" data-cat="${esc(c)}"><span>${p ? `<img src="${esc(thumbOf(p.images[0]))}" alt="" loading="lazy">` : art(c)}</span>${esc(c)}</a>`;
   }).join("");
   $("#deliveryNote").textContent = Number(s.freeOver) > 0 ? `مجاني للطلبات من ${money(s.freeOver)}` : "نأكد معك التفاصيل";
   $("#contact").classList.toggle("hidden", !waNumber(s.phone));
@@ -87,11 +125,19 @@ function updatePay() {
   const pick = $("#payMethods input:checked")?.value;
   $("#orderForm").elements.payFrom.classList.toggle("hidden", pick !== "vodafone");
   $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}`
-    : pick === "transfer" ? "بعد تأكيد الطلب هتحوّل المبلغ وتبعت صورة التحويل على واتساب"
+    : pick === "transfer" ? `بعد تأكيد الطلب هتحوّل المبلغ${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}`
     : pick === "card" ? "بعد تأكيد الطلب هتفتح صفحة الدفع الآمنة بالفيزا"
-    : pick === "deposit" ? "هتحوّل نص المبلغ عربون وتبعت صورة التحويل على واتساب، والباقي عند الاستلام" : "";
+    : pick === "deposit" ? `هتحوّل نص المبلغ عربون${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}، والباقي عند الاستلام` : "";
 }
 
+const assurance = s => {
+  const rows = [
+    Number(s.freeOver) > 0 ? ["التوصيل", `مجاني للطلبات من ${money(s.freeOver)}`] : s.delivery !== "" && s.delivery != null && !s.zones ? ["التوصيل", feeText(Number(s.delivery))] : null,
+    ["الدفع", payMethods(s).map(k => PAY[k]).join("، ")],
+    waNumber(s.phone) ? ["المساعدة", "متاحة على واتساب"] : null
+  ].filter(Boolean);
+  return `<ul class="assure">${rows.map(([t, v]) => `<li><b>${t}</b> ${esc(v)}</li>`).join("")}</ul>`;
+};
 const stars = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
 /* ---------- التقييمات ---------- */
 const reviewCache = new Map();
@@ -126,7 +172,7 @@ const card = p => {
   const fav = favs.includes(p.id);
   return `<article class="card-wrap">
     <button class="card" data-id="${p.id}">
-      <span class="thumb">${picture(p)}${p.images[1] ? `<img class="alt" src="${esc(p.images[1])}" alt="" loading="lazy" decoding="async">` : ""}${tag}</span>
+      <span class="thumb">${picture(p)}${p.images[1] ? `<img class="alt" src="${esc(thumbOf(p.images[1]))}" alt="" loading="lazy" decoding="async">` : ""}${tag}</span>
       <span class="name">${esc(p.name)}</span><span class="price">${priceHtml(p)}</span>${low}</button>
     <button class="heart${fav ? " on" : ""}" data-fav="${p.id}" aria-label="المفضلة" aria-pressed="${fav}">${heartIcon}</button>
     <button class="quick" data-quick="${p.id}" aria-label="أضف للحقيبة">＋</button>
@@ -212,6 +258,7 @@ function addToCart(p, choice) {
   if (!same && cart.length >= 20) { toast("الحقيبة وصلت لأقصى عدد (٢٠ صنف)"); return false; }
   if (same) same.qty += add; else cart.push({ id: p.id, size: choice.size, color: choice.color, qty: add });
   renderCart();
+  pixel("AddToCart", "AddToCart", p.price * add);
   $("#cartCount").classList.remove("bump"); void $("#cartCount").offsetWidth; $("#cartCount").classList.add("bump");
   toast(add < choice.qty ? `المتاح بس ${num(add)}، وضفناهم للحقيبة` : "اتضاف للحقيبة ✓");
   return true;
@@ -243,7 +290,7 @@ function openProduct(id) {
   $("#detail").innerHTML = `<div class="detail">
     <div class="gallery-col">
       <div class="gallery" id="gallery">${p.images.length ? p.images.map((src, i) => `<figure><img src="${esc(src)}" alt="${esc(p.name)}"${i ? ' loading="lazy"' : ""}></figure>`).join("") : `<figure>${art(p.category)}</figure>`}</div>
-      ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-slide="${i}"${i ? "" : ' class="on"'} aria-label="صورة ${num(i + 1)}"><img src="${esc(src)}" alt=""></button>`).join("")}</div>` : ""}</div>
+      ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-slide="${i}"${i ? "" : ' class="on"'} aria-label="صورة ${num(i + 1)}"><img src="${esc(thumbOf(src))}" alt=""></button>`).join("")}</div>` : ""}</div>
     <div class="detail-copy">
       <p class="eyebrow">${esc(p.category)}</p><h2>${esc(p.name)}</h2>
       <div class="detail-price">${priceHtml(p)}${onSale(p) ? ` <em>وفّرت ${money(p.oldPrice - p.price)}</em>` : ""}</div>
@@ -255,8 +302,10 @@ function openProduct(id) {
         <button class="button dark" id="add">اشتري دلوقتي</button>
         <button class="button" id="toCart">أضف للحقيبة</button>
       </div>
+      ${assurance(data.settings)}
       <div class="detail-actions">
         <button class="link fav-btn${fav ? " on" : ""}" data-fav="${p.id}" aria-pressed="${fav}">${heartIcon} المفضلة</button>
+        ${p.stock === 0 || Object.values(p.variants || {}).includes(0) ? '<button class="link" id="notify">بلغني لما يتوفر</button>' : ""}
         <button class="link" id="share">مشاركة المنتج ↗</button>
       </div>
       ${p.description ? `<div class="label">وصف المنتج</div><p class="desc">${esc(p.description)}</p>` : ""}
@@ -294,6 +343,12 @@ function openProduct(id) {
       $("#qty").textContent = num(chosen.qty);
     } else if (b.dataset.slide) {
       gallery.children[b.dataset.slide].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
+    } else if (b.id === "notify") {
+      const want = prompt("عايز أنهي مقاس / لون؟", [chosen.size, chosen.color].filter(Boolean).join(" - "));
+      if (want === null) return;
+      const mobile = localMobile(prompt("رقم موبايلك") || "");
+      if (!/^01[0125]\d{8}$/.test(mobile)) return toast("رقم الموبايل غير صحيح");
+      DB.requestStock(p.id, want, mobile).then(() => toast("هنبلغك أول ما يتوفر"), e => toast(e.message));
     } else if (b.id === "share") share(p);
     else if (b.id === "add" || b.id === "toCart") {
       if (p.sizes.length && !chosen.size) return toast("اختر المقاس أولًا");
@@ -325,6 +380,7 @@ function openProduct(id) {
   showLayer("#modal");
   $("#modal").scrollTop = 0;
   showReviews(p.id);
+  pixel("ViewContent", "ViewContent", p.price);
 }
 
 async function share(p) {
@@ -437,12 +493,13 @@ async function checkout() {
   } finally { sending = false; $("#checkout").disabled = false; $("#checkout").textContent = "تأكيد الطلب"; }
 
   const s = data.settings, total = money(order.total);
+  pixel("Purchase", "CompletePayment", order.total);
   const dep = c.payment === "deposit" ? order.deposit ?? depositAmount(s, order.total) : 0;
   const lines = order.items.map((x, i) => [`${i + 1}- ${x.name}`, x.size && `المقاس: ${x.size}`, x.color && `اللون: ${x.color}`, `الكمية: ${x.qty}`, `السعر: ${money(x.price * x.qty)}`].filter(Boolean).join("\n"));
   const url = waUrl(`السلام عليكم، أريد تأكيد الطلب التالي${order.no ? ` (رقم ${order.no})` : ""}:\n\n${lines.join("\n\n")}\n\nالمنتجات: ${money(order.sub)}\nالتوصيل: ${feeText(order.fee)}${order.discount ? `\nالخصم: ${money(order.discount)}` : ""}\nالإجمالي: ${total}\nالدفع: ${PAY[c.payment]}${dep ? `\nالعربون: ${money(dep)}\nالباقي عند الاستلام: ${money(order.total - dep)}` : ""}${c.payment === "vodafone" ? ` من رقم ${c.payFrom}` : ""}\n\nالاسم: ${c.name}\nالموبايل: ${c.mobile}\nالمحافظة: ${c.gov}\nالعنوان: ${c.address}${c.notes ? "\nملاحظات: " + c.notes : ""}`);
   const payBox = c.payment === "vodafone" ? `<p>حوّل <b>${total}</b> فودافون كاش على</p><p class="pay-number" dir="ltr">${esc(s.vodafoneCash)}</p>`
     : c.payment === "card" ? `<p>ادفع <b>${total}</b> بالفيزا واكتب رقم الطلب في الدفع</p><a class="button dark" href="${esc(s.cardLink)}" target="_blank" rel="noopener">ادفع بالفيزا</a>` : "";
-  const needsProof = ["vodafone", "transfer", "deposit"].includes(c.payment);
+  const needsProof = s.proof !== "off" && ["vodafone", "transfer", "deposit"].includes(c.payment);
   const depBox = dep ? `<p>حوّل العربون <b>${money(dep)}</b> على</p>${[s.vodafoneCash, s.transferInfo].filter(Boolean).map(v => `<p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
   const transferBox = c.payment === "transfer" ? `<p>حوّل <b>${total}</b> على</p><p class="pay-number" dir="auto">${esc(s.transferInfo)}</p>` : "";
   if (!direct) cart = [];
@@ -456,7 +513,7 @@ async function checkout() {
     ${order.no ? `<p>رقم طلبك: <b>${order.no}</b></p>` : ""}
     <p>الإجمالي: <b>${total}</b>${order.fee === null ? " + التوصيل" : ""}</p>
     ${payBox}${transferBox}${depBox}
-    ${needsProof ? "<p>المنتجات محجوزة ليك ٢٤ ساعة، حوّل وابعت الصورة قبلها.</p>" : ""}
+    ${needsProof ? "<p>المنتجات محجوزة ليك ${num(Number(s.holdHours))} ساعة، حوّل وابعت الصورة قبلها.</p>" : ""}
     ${url ? `<p>${needsProof ? "بعد التحويل خد <b>سكرين شوت</b> وابعتها على واتساب من الزرار اللي تحت." : "ابعت التفاصيل على واتساب علشان التأكيد يبقى أسرع."}</p><a class="button${needsProof ? " full" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${needsProof ? "ابعت السكرين على واتساب" : "إرسال على واتساب"}</a>` : "<p>هنتواصل معاك لتأكيد الطلب.</p>"}</div>`;
   $("#detail").onclick = null;
   swapLayer("#modal");
@@ -636,7 +693,9 @@ function bind() {
     out.textContent = "جاري البحث...";
     try {
       const o = await DB.trackOrder(no, mobile);
+      const at = ["new", "confirmed", "shipped", "done"].indexOf(o?.status);
       out.textContent = o ? `طلب #${o.no}: ${TRACK[o.status] || o.status} · ${money(o.total)}` : "مفيش طلب بالبيانات دي";
+      if (o && at >= 0) out.insertAdjacentHTML("beforeend", `<ol style="list-style:none;padding:0">${["استلمنا الطلب", "اتأكد", "اتشحن", "وصل"].map((t, i) => `<li style="opacity:${i <= at ? 1 : .35}">${i <= at ? "✅" : "⬜"} ${t}</li>`).join("")}</ol>`);
     } catch { out.textContent = "تعذر التتبع، جرّب تاني"; }
     finally { button.disabled = false; }
   };

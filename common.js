@@ -56,13 +56,15 @@ const parseZones = text => Object.fromEntries(String(text || "").split("\n").map
 const list = v => Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : [];
 
 function normalizeSettings(raw) {
-  const s = Object.assign({}, DEFAULT_SETTINGS, raw);
+  const s = Object.assign({ eyebrow: "مجموعة الموسم الجديد", helpTitle: "محتاج مساعدة؟", helpText: "ابعت لنا على واتساب ونرد عليك.", benefit: "اختيارات متنوعة", proof: "on", holdHours: "24", fbPixel: "", ttPixel: "" }, DEFAULT_SETTINGS, raw);
   s.categories = list(s.categories);
   if (!s.categories.length) s.categories = [...DEFAULT_SETTINGS.categories];
   if (!/^#[0-9a-f]{6}$/i.test(s.accent)) s.accent = DEFAULT_SETTINGS.accent;
   s.logo = safeImage(s.logo); s.heroImage = safeImage(s.heroImage);
   return s;
 }
+/* الصور الجديدة ليها نسخة مصغرة: _ht. للكبيرة و _th. للصغيرة */
+const thumbOf = url => String(url).replace("_ht.", "_th.");
 /* كمية لكل مقاس ولون: {"M|أسود": 3} */
 const variantKey = (size, color) => `${size || ""}|${color || ""}`;
 const variantKeys = (sizes, colors) => (sizes.length ? sizes : [""]).flatMap(s => (colors.length ? colors : [""]).map(c => variantKey(s, c)));

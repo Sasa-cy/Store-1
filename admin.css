@@ -72,3 +72,11 @@ button:disabled{opacity:.5}
   .form{grid-template-columns:1fr;padding:14px}.wide,.form h3{grid-column:auto}
   .item{grid-template-columns:52px 1fr}.item .btns{grid-column:1/-1}
 }
+
+/* v20 */
+.panel{background:var(--soft);font-family:'IBM Plex Sans Arabic','Cairo',Tahoma,sans-serif}
+.panel-head{background:var(--card);box-shadow:0 1px 0 var(--line)}
+.panel :is(.form,.order,.item,.login){background:var(--card);border:1px solid var(--line);border-radius:14px}
+.panel .stats>div{background:var(--card);border-top:3px solid var(--accent)}
+.panel .stats b{font-size:26px}
+.panel .form h3{padding-top:14px;border-top:1px solid var(--line)}

@@ -55,12 +55,14 @@ const DB = (() => {
       return refreshing}
     async function owner(path,opts={}){const t=await token();if(!t)throw Object.assign(Error("الجلسة انتهت، سجّل الدخول من جديد"),{expired:true});return send(path,{...opts,token:t})}
     async function shop(){if(!SLUG)throw Error("رابط المتجر ناقص. أضف ?shop=اسم-المتجر");const rows=await send("/rest/v1/shops?slug=eq."+encodeURIComponent(SLUG)+"&select=id,slug");if(!rows.length)throw Error("المتجر غير موجود");return rows[0]}
-    const CACHE="shop_cache:"+SLUG, TTL=180000; /* 3 دقايق */
+    const CACHE="shop_cache:"+SLUG, TTL=600000; /* 10 دقايق */
     const dropCache=()=>{try{localStorage.removeItem(CACHE)}catch{}};
     let SHOP=null;const shopId=async()=> (SHOP ||= await shop()).id;
     const prefix=async()=>`${URL_}/storage/v1/object/public/images/${await shopId()}/`;
-    async function upload(src){if(!src?.startsWith("data:"))return src;const b=await(await fetch(src)).blob(),name=`${await shopId()}/${newId("img")}.${({"image/png":"png","image/webp":"webp"})[b.type]||"jpg"}`;await owner("/storage/v1/object/images/"+name,{method:"POST",body:b,headers:{"Content-Type":b.type,"cache-control":"max-age=31536000"}});return URL_+"/storage/v1/object/public/images/"+name}
-    async function removeImages(urls){const pre=await prefix(),names=urls.filter(x=>x?.startsWith(pre)).map(x=>x.slice(pre.length));if(names.length)await owner("/storage/v1/object/images",{method:"DELETE",body:{prefixes:names}}).catch(()=>{})}
+    async function smaller(b){const i=await createImageBitmap(b),k=Math.min(1,600/Math.max(i.width,i.height)),c=document.createElement("canvas");c.width=Math.round(i.width*k);c.height=Math.round(i.height*k);c.getContext("2d").drawImage(i,0,0,c.width,c.height);return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(Error("تعذر تصغير الصورة")),b.type,0.8))}
+    const put=(name,b)=>owner("/storage/v1/object/images/"+name,{method:"POST",body:b,headers:{"Content-Type":b.type,"cache-control":"max-age=31536000"}});
+    async function upload(src,thumb){if(!src?.startsWith("data:"))return src;const b=await(await fetch(src)).blob(),name=`${await shopId()}/${newId("img")}${thumb?"_ht":""}.${({"image/png":"png","image/webp":"webp"})[b.type]||"jpg"}`;if(thumb)await put(name.replace("_ht.","_th."),await smaller(b));await put(name,b);return URL_+"/storage/v1/object/public/images/"+name}
+    async function removeImages(urls){const pre=await prefix(),names=urls.filter(x=>x?.startsWith(pre)).map(x=>x.slice(pre.length)).flatMap(n=>n.includes("_ht.")?[n,n.replace("_ht.","_th.")]:[n]);if(names.length)await owner("/storage/v1/object/images",{method:"DELETE",body:{prefixes:names}}).catch(()=>{})}
     /* لو ملف 2-new-features.sql لسه متشغلش، المتجر يشتغل عادي */
     const status=async t=>{try{return await send("/rest/v1/rpc/shop_status",{method:"POST",body:{p_shop_slug:SLUG},token:t})||{active:true}}catch(e){if(e.status===404)return {active:true};throw e}};
     const settings=async()=>{const sid=await shopId(),r=await send("/rest/v1/settings?shop_id=eq."+sid+"&select=data");return r[0]?.data||{}};
@@ -80,7 +82,7 @@ const DB = (() => {
         /* الكميات اللي صاحب المتجر ملمسهاش تفضل زي ما هي في السيرفر (ممكن يكون اتباع منها) */
         if(hasVariants(q)){if(old&&base){for(const k in q.variants)if(k in (base.variants||{})&&q.variants[k]===base.variants[k]&&old.variants?.[k]!==undefined)q.variants[k]=old.variants[k]}
           q.stock=Object.values(q.variants).reduce((a,n)=>a+n,0);q.soldOut=q.stock<=0}
-        else if(old&&base&&!hasVariants(base)&&q.stock===base.stock){q.stock=old.stock??"";if(q.soldOut===base.soldOut)q.soldOut=!!old.soldOut}const imgs=[];for(const x of p.images)imgs.push(await upload(x));const n={...q,id:q.id||newId("p"),images:imgs};const {id,...data}=n;try{await must(owner("/rest/v1/products",{method:"POST",body:{shop_id:sid,id,data},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}))}catch(e){if(e.status)await removeImages(imgs.filter((x,i)=>x!==p.images[i]));throw e}await removeImages((old?.images||[]).filter(x=>!imgs.includes(x)));return n},
+        else if(old&&base&&!hasVariants(base)&&q.stock===base.stock){q.stock=old.stock??"";if(q.soldOut===base.soldOut)q.soldOut=!!old.soldOut}const imgs=[];for(const x of p.images)imgs.push(await upload(x,true));const n={...q,id:q.id||newId("p"),images:imgs};const {id,...data}=n;try{await must(owner("/rest/v1/products",{method:"POST",body:{shop_id:sid,id,data},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}))}catch(e){if(e.status)await removeImages(imgs.filter((x,i)=>x!==p.images[i]));throw e}await removeImages((old?.images||[]).filter(x=>!imgs.includes(x)));return n},
       async deleteProduct(p){const sid=await shopId();await must(owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id),{method:"DELETE",headers:{Prefer:"return=representation"}}));await removeImages(p.images)},
       async createOrder(items,customer){return send("/rest/v1/rpc/create_order",{method:"POST",body:{p_shop_slug:SLUG,p_items:items,p_customer:customer}}).catch(e=>{if(e.status>=400&&e.status<500)e.rejected=true;throw e}).finally(dropCache)},
       async reviews(pid){return send("/rest/v1/rpc/product_reviews",{method:"POST",body:{p_shop_slug:SLUG,p_product:pid}})},
@@ -92,6 +94,11 @@ const DB = (() => {
       async getPrivate(){const sid=await shopId(),r=await owner("/rest/v1/shop_private?shop_id=eq."+sid+"&select=notify_phone,notify_key,coupons");return r[0]||{notify_phone:"",notify_key:"",coupons:""}},
       async savePrivate(v){const sid=await shopId();await must(owner("/rest/v1/shop_private",{method:"POST",body:{shop_id:sid,...v},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}))},
       async testNotify(){return owner("/rest/v1/rpc/test_notify",{method:"POST",body:{p_shop_id:await shopId()}})},
+      async requestStock(pid,want,mobile){return send("/rest/v1/rpc/request_stock",{method:"POST",body:{p_shop_slug:SLUG,p_product:pid,p_want:want,p_mobile:mobile}})},
+      async listRequests(){return owner("/rest/v1/stock_requests?shop_id=eq."+await shopId()+"&select=product_id,want,mobile&order=created_at.desc&limit=200")},
+      async recover(email){return send("/auth/v1/recover?redirect_to="+encodeURIComponent(location.href.split("#")[0]),{method:"POST",body:{email}})},
+      async resetPassword(token,password){return send("/auth/v1/user",{method:"PUT",body:{password},token})},
+      async latestOrder(){return owner("/rest/v1/orders?shop_id=eq."+await shopId()+"&select=id&order=created_at.desc&limit=1")},
       async report(){return owner("/rest/v1/rpc/sales_report",{method:"POST",body:{p_shop_id:await shopId()}})},
       async checkCoupon(code){return send("/rest/v1/rpc/check_coupon",{method:"POST",body:{p_shop_slug:SLUG,p_code:code}})},
       async trackOrder(no,mobile){return send("/rest/v1/rpc/track_order",{method:"POST",body:{p_shop_slug:SLUG,p_no:no,p_mobile:mobile}})},

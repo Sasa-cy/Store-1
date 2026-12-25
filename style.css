@@ -300,3 +300,31 @@ summary{cursor:pointer;font-weight:700;font-size:14px}
   body.locked .toast.show{transform:translate(-50%,0)}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+/* ========== v20: مظهر احترافي ========== */
+body.shop{font-family:'IBM Plex Sans Arabic','Cairo',Tahoma,sans-serif}
+.shop :is(h1,h2,h3,.brand){font-family:'Alexandria','Cairo',Tahoma,sans-serif}
+.shop h2{font-size:clamp(20px,2.6vw,30px);font-weight:700}
+.hero.has-image{position:relative;display:flex;align-items:flex-end;min-height:clamp(420px,62vh,620px);padding:0}
+.hero.has-image .hero-art{position:absolute;inset:0;height:100%}
+.hero.has-image .hero-art>img{border-radius:0}
+.hero.has-image .hero-copy{position:relative;z-index:1;width:100%;padding:110px clamp(20px,5vw,56px) 36px;background:linear-gradient(transparent,#000c 60%);color:#fff}
+.hero.has-image :is(.eyebrow,.hero-text){color:#ffffffe0}
+.benefits{gap:0;margin:24px var(--gutter) 0;padding:0;border-block:1px solid var(--line)}
+.benefits div{border:0;border-radius:0;background:none;padding-block:18px}
+.rail-section,.products-section{padding-top:52px}
+.shop .product-grid{row-gap:36px}
+.shop .name{font-weight:500}
+.shop .price b{font-size:16px}
+@media(hover:hover){.quick{right:8px;width:auto;border-radius:var(--pill);font-size:13px;font-weight:700}.quick::after{content:" أضف للحقيبة"}}
+.assure{margin:16px 0;padding:0;list-style:none;border:1px solid var(--line);border-radius:var(--radius);font-size:13px}
+.assure li{padding:10px 14px}.assure li+li{border-top:1px solid var(--line)}
+.assure b{display:inline-block;min-width:74px}
+.shop footer{background:var(--ink);color:var(--paper);border:0}
+.shop footer :is(a,.brand){color:var(--paper)}
+.pay-chips{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.pay-chips span{border:1px solid color-mix(in srgb,var(--paper) 35%,transparent);border-radius:6px;padding:3px 12px;font-size:12px}
+.wa-float{position:fixed;z-index:24;left:16px;bottom:20px;display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:#0b7a43;color:#fff;box-shadow:0 6px 18px #0004}
+.wa-float svg{width:28px;height:28px}
+body.failed .wa-float{display:none}
+@media(max-width:760px){.benefits{margin:16px 12px 0}.rail-section,.products-section{padding-top:36px}.wa-float{bottom:calc(78px + env(safe-area-inset-bottom));width:48px;height:48px}}

@@ -6,7 +6,7 @@ let orderFilter = "", ordersLoaded = false;
 const SWATCHES = ["#8a5a3b","#141312","#b23a48","#e0576b","#d9480f","#e8890c","#b08900","#2f7d4f","#0f766e","#0e7490","#1d4ed8","#4338ca","#7c3aed","#a21caf","#be185d","#475569"];
 let data, orders = [], images = [], editId = "", editBase = null, pictures = { logo: "", heroImage: "" };
 const STATUS = { new: "جديد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
-const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "theme", "shape"];
+const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "theme", "shape", "eyebrow", "helpTitle", "helpText", "benefit", "proof", "holdHours", "fbPixel", "ttPixel"];
 const split = v => [...new Set(v.split(/[,،]/).map(x => x.trim()).filter(Boolean))];
 const show = id => {
   ["auth", "welcome", "app"].forEach(x => $("#" + x).classList.toggle("hidden", x !== id));
@@ -84,9 +84,9 @@ function render() {
   $("#list").innerHTML = items.map(p => {
     const gone = removed.has(p.id), changed = pending.has(p.id);
     return `<div class="item${p.hidden || gone ? " off" : ""}${changed || gone ? " changed" : ""}" data-id="${p.id}">
-    <span class="pic">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="">` : art(p.category)}</span>
+    <span class="pic">${p.images[0] ? `<img src="${esc(thumbOf(p.images[0]))}" alt="" loading="lazy">` : art(p.category)}</span>
     <div><b>${esc(p.name)}</b><small>${esc(p.category)} · ${money(p.price)}${p.stock !== "" ? ` · متاح ${num(p.stock)}` : ""}${p.soldOut ? (waiting(p.id) ? " · ⚠️ خلص، بس فيه طلب لسه متأكدش" : " · ⚠️ خلص ومخفي من المتجر: امسحه أو زوّد الكمية") : ""}${p.hidden ? " · مخفي" : ""}${gone ? " · هيتحذف" : changed ? " · لسه متحفظش" : ""}</small></div>
-    <div class="btns">${gone ? '<button data-act="undo">تراجع</button>' : `<button data-act="edit">تعديل</button><button data-act="delete">حذف</button>`}</div>
+    <div class="btns">${gone ? '<button data-act="undo">تراجع</button>' : `<button data-act="edit">تعديل</button><button data-act="copy">نسخ</button><button data-act="delete">حذف</button>`}</div>
   </div>`; }).join("") || '<p class="empty">لا توجد منتجات. اضغط «منتج جديد».</p>';
   $("#newBadge").textContent = num(fresh);
   $("#newBadge").classList.toggle("hidden", !fresh);
@@ -115,6 +115,8 @@ function readSettings() {
     if (Number.isNaN(n)) throw new Error("سعر التوصيل لازم يكون رقم صفر أو أكبر");
     next[k] = String(n);
   }
+  if (next.fbPixel && !/^\d{5,20}$/.test(next.fbPixel)) throw new Error("رقم Facebook Pixel أرقام بس");
+  if (next.ttPixel && !/^[A-Z0-9]{10,30}$/i.test(next.ttPixel)) throw new Error("كود TikTok Pixel غير صحيح");
   if (!next.categories.length) throw new Error("اكتب قسم واحد على الأقل");
   if (f.password.value && f.password.value.length < 8) throw new Error("كلمة السر ٨ حروف على الأقل");
   return next;
@@ -143,6 +145,8 @@ async function loadReviews() {
     $("#reviewList").innerHTML = list.map(r => `<div class="order" data-id="${esc(r.id)}">
       <header><b>${esc(r.name)} · ${num(r.stars)} من ٥</b><span>${esc(data.products.find(p => p.id === r.product_id)?.name || "")}</span></header>
       <p>${esc(r.comment)}</p><button class="button">حذف</button></div>`).join("") || '<p class="empty">لسه مفيش تقييمات.</p>';
+    const wanted = await DB.listRequests();
+    $("#reviewList").insertAdjacentHTML("beforeend", "<h3>مستنيين المنتج يتوفر</h3>" + (wanted.map(w => `<p>${esc(data.products.find(p => p.id === w.product_id)?.name || "")} ${esc(w.want)} · <a href="https://wa.me/${waNumber(w.mobile)}" target="_blank" rel="noopener">${esc(w.mobile)}</a></p>`).join("") || "<p>مفيش طلبات.</p>"));
   });
 }
 
@@ -166,6 +170,11 @@ async function saveAll() {
   }
 }
 
+function statusMessage(o) {
+  const text = { new: "استلمنا طلبك، تأكد معانا البيانات؟", confirmed: "طلبك اتأكد ✅", shipped: "طلبك اتشحن 🚚", done: "طلبك وصل، شكرًا ليك 🌟", cancelled: "طلبك اتلغى. لو محتاج حاجة ابعتلنا." }[o.status] || "";
+  return `أهلًا ${o.customer.name}، معاك ${data.settings.name}.\nطلب رقم ${o.no}: ${text}\nالإجمالي: ${money(o.total)}${o.fee === null ? " + التوصيل" : ""}`;
+}
+
 function renderOrders() {
   const q = normalizeText($("#orderSearch").value);
   const visible = orders.filter(o => (!orderFilter || o.status === orderFilter) && (!q || normalizeText(`${o.no} ${o.customer.name} ${o.customer.mobile}`).includes(q)));
@@ -181,7 +190,7 @@ function renderOrders() {
     ${o.customer.payment === "cod" ? '<p class="paid">الدفع عند الاستلام</p>' : o.customer.payment === "deposit" ? `<p class="paid">عربون ${money(o.customer.deposit)} · الباقي ${money(o.total - o.customer.deposit)} · راجع صورة التحويل على واتساب</p>` : o.customer.payment === "vodafone" ? `<p class="paid">فودافون كاش من ${esc(o.customer.payFrom)} · راجع التحويل قبل التأكيد</p>` : o.customer.payment === "transfer" ? '<p class="paid">تحويل · راجع صورة التحويل على واتساب والفلوس قبل التأكيد</p>' : o.customer.payment === "card" ? '<p class="paid">فيزا · راجع الدفع في حساب شركة الدفع قبل التأكيد</p>' : ""}
     <div class="actions">
       <select aria-label="حالة الطلب">${Object.entries(STATUS).map(([k, v]) => `<option value="${k}"${k === o.status ? " selected" : ""}>${v}</option>`).join("")}</select>
-      <a class="button" href="https://wa.me/${waNumber(o.customer.mobile)}" target="_blank" rel="noopener">واتساب</a>
+      <a class="button" href="https://wa.me/${waNumber(o.customer.mobile)}?text=${encodeURIComponent(statusMessage(o))}" target="_blank" rel="noopener">واتساب</a>
       <button class="button" data-act="print">طباعة الفاتورة</button>
       <button class="button" data-act="delete">حذف</button>
     </div></div>`).join("") || `<p class="empty">${orders.length ? "مفيش طلبات مطابقة." : "لسه مفيش طلبات."}</p>`;
@@ -214,6 +223,10 @@ async function loadOrders(button) {
 async function pollOrders() {
   if (!ordersLoaded || saving || document.hidden || $("#app").classList.contains("hidden") || document.activeElement?.closest("#orders")) return;
   try {
+    if (DB.latestOrder) {
+      const [last] = await DB.latestOrder();
+      if (!last || orders.some(o => o.id === last.id)) return;
+    }
     const known = new Set(orders.map(o => o.id)), next = await DB.listOrders();
     const added = next.filter(o => !known.has(o.id)).length;
     orders = next;
@@ -326,6 +339,18 @@ async function start() {
       await enter();
     });
   };
+  $("#forgot").onclick = e => {
+    const email = $("#email").value.trim();
+    if (!email) return toast("اكتب الإيميل الأول");
+    run(e.target, async () => { await DB.recover(email); toast("لو الإيميل مسجل هيوصلك رابط"); });
+  };
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (link.get("type") === "recovery") {
+    const password = prompt("اكتب كلمة السر الجديدة (٨ حروف على الأقل)");
+    history.replaceState(null, "", location.pathname + location.search);
+    if (password?.length >= 8) run(null, async () => { await DB.resetPassword(link.get("access_token"), password); toast("اتغيرت، سجّل الدخول"); });
+    else if (password !== null) toast("كلمة السر قصيرة، اطلب رابط جديد");
+  }
   $("#welcome").onsubmit = e => {
     e.preventDefault();
     const f = e.target.elements;
@@ -473,6 +498,15 @@ async function start() {
     if (!b) return;
     const id = b.closest(".item").dataset.id, p = current().find(x => x.id === id);
     if (b.dataset.act === "edit") return discardForm() && openForm(p);
+    if (b.dataset.act === "copy") {
+      if (!discardForm()) return;
+      openForm({ ...p, name: `${p.name} (نسخة)`.slice(0, 120) });
+      /* منتج جديد: من غير الصور، علشان حذف واحد ما يمسحش صور التاني */
+      editId = ""; editBase = null; images = []; previewImages();
+      formDirty = true;
+      $("#formTitle").textContent = "نسخة من منتج";
+      return;
+    }
     if (b.dataset.act === "undo") removed.delete(id);
     else {
       if (data.products.some(x => x.id === id)) { removed.add(id); pending.delete(id); }

@@ -10,9 +10,9 @@
   <link rel="icon" href="data:,">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=16">
-  <link rel="stylesheet" href="admin.css?v=16">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap">
+  <link rel="stylesheet" href="style.css?v=21">
+  <link rel="stylesheet" href="admin.css?v=21">
 </head>
 <body class="panel">
   <form class="login hidden" id="auth" novalidate>
@@ -21,6 +21,7 @@
     <input type="email" id="email" placeholder="الإيميل" autocomplete="username">
     <input type="password" id="password" placeholder="كلمة السر" autocomplete="current-password">
     <button class="button dark full" id="authBtn">دخول</button>
+    <button type="button" class="button full" id="forgot">نسيت كلمة السر؟</button>
   </form>
 
   <form class="login hidden" id="welcome">
@@ -44,7 +45,7 @@
       <button class="filter active" data-tab="products">المنتجات</button>
       <button class="filter" data-tab="orders">الطلبات <b class="tab-badge hidden" id="newBadge"></b></button>
       <button class="filter" data-tab="report">التقارير</button>
-      <button class="filter" data-tab="reviews">التقييمات</button>
+      <button class="filter" data-tab="reviews">التقييمات والطلبات المنتظرة</button>
       <button class="filter" data-tab="settings">إعدادات المتجر</button>
     </div>
 
@@ -105,7 +106,17 @@
         <label class="wide">صورة الواجهة (اختياري)<input type="file" accept="image/*" data-image="heroImage"></label>
         <div class="preview wide" data-preview="heroImage"></div>
 
+        <label>السطر الصغير فوق العنوان<input name="eyebrow"></label>
+        <label>ميزة المتجر<input name="benefit"></label>
+        <label>عنوان المساعدة<input name="helpTitle"></label>
+        <label>نص المساعدة<input name="helpText"></label>
+        <h3>الإعلانات</h3>
+        <label>رقم Facebook Pixel<input name="fbPixel"></label>
+        <label>كود TikTok Pixel<input name="ttPixel"></label>
         <h3>الدفع</h3>
+        <label>صورة التحويل<select name="proof"><option value="on">اطلبها من الزبون</option><option value="off">من غير صورة</option></select></label>
+        <label>مدة حجز المخزون<select name="holdHours"><option value="2">ساعتين</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option></select></label>
+        
         <label>الدفع عند الاستلام<select name="cod"><option value="">مقفول (يشتغل لوحده لو مفيش طرق تانية)</option><option value="on">شغال</option></select></label>
         <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
         <label>رقم فودافون كاش<input name="vodafoneCash" type="tel" dir="ltr" placeholder="010XXXXXXXX"></label>
@@ -146,9 +157,9 @@
   <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
   <div class="toast" id="toast" role="status"></div>
   <div id="invoice"></div>
-  <script src="config.js?v=16"></script>
-  <script src="common.js?v=16"></script>
-  <script src="db.js?v=16"></script>
-  <script src="admin.js?v=16"></script>
+  <script src="config.js?v=21"></script>
+  <script src="common.js?v=21"></script>
+  <script src="db.js?v=21"></script>
+  <script src="admin.js?v=21"></script>
 </body>
 </html>
