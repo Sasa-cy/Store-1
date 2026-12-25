@@ -54,7 +54,7 @@ function current() {
 function updateBar() {
   const n = pending.size + removed.size + (settingsDirty ? 1 : 0);
   $("#savebar").classList.toggle("hidden", !n);
-  $("#saveCount").textContent = `تغييرات لسه متحفظتش: ${num(n)}`;
+  $("#saveCount").textContent = `تغييرات لسه متحفظتش (${n})`;
 }
 function stage(p) {
   pending.set(p.id, p);

@@ -193,3 +193,4 @@ html[data-shape=sharp] :is(.button,.filter,.choice,.thumb,.arch,.hero-art>img,.c
 html[data-shape=round] :is(.button,.filter,.choice,.cart-trigger,.pay,input,select){border-radius:40px!important}
 html[data-shape=round] :is(.thumb,.arch,.hero-art>img,.detail-image){border-radius:32px!important}
 html[data-theme] #trackForm input,html[data-theme] #reviewForm :is(input,select,textarea){background:var(--card);color:var(--ink)}
+.button.dark,.button.dark:hover,.arch:nth-child(2),.tick,.announcement,.cart-trigger b,.filter.active,.choice.selected,.contact-strip .button.light{color:var(--on-accent,#fff)}

@@ -66,7 +66,13 @@ function normalizeProduct(p) {
 }
 
 function applyBrand(s) {
-  document.documentElement.style.setProperty("--accent", s.accent);
+  // لون فاتح جدًا على خلفية فاتحة (أو غامق على غامقة) كان بيخفي الزراير
+  const lum = h => [.2126, .7152, .0722].reduce((t, w, i) => { const v = parseInt(h.slice(1 + i * 2, 3 + i * 2), 16) / 255; return t + w * (v <= .04 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); }, 0);
+  const darkBg = !document.body.classList.contains("panel") && ["dark", "navy"].includes(s.theme);
+  let accent = s.accent;
+  if (darkBg ? lum(accent) < .06 : lum(accent) > .78) accent = darkBg ? "#f2f0ec" : "#141312";
+  document.documentElement.style.setProperty("--accent", accent);
+  document.documentElement.style.setProperty("--on-accent", lum(accent) > .36 ? "#141312" : "#ffffff");
   if (!document.body.classList.contains("panel")) Object.assign(document.documentElement.dataset, { theme: s.theme, shape: s.shape });
   $$("[data-store-name]").forEach(el => {
     el.textContent = "";
