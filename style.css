@@ -328,3 +328,25 @@ body.shop{font-family:'IBM Plex Sans Arabic','Cairo',Tahoma,sans-serif}
 .wa-float svg{width:28px;height:28px}
 body.failed .wa-float{display:none}
 @media(max-width:760px){.benefits{margin:16px 12px 0}.rail-section,.products-section{padding-top:36px}.wa-float{bottom:calc(78px + env(safe-area-inset-bottom));width:48px;height:48px}}
+
+/* v22: منع السحب يمين وشمال والفراغ السفلي */
+body.shop{overflow-x:hidden;overflow-x:clip}
+.layers{position:fixed;inset:0;z-index:31;overflow:hidden;overflow:clip;pointer-events:none}
+.layers>*{pointer-events:auto}
+.layers>.drawer,.layers>.side-menu{position:absolute}
+@media(max-width:760px){
+  body.shop{padding-bottom:0}
+  .shop footer{padding-bottom:calc(88px + env(safe-area-inset-bottom))}
+  body.failed{min-height:100dvh}
+}
+
+/* v23: دائرة تحميل لحد ما إعدادات المتجر توصل */
+html.loading body>*{visibility:hidden}
+html.loading body::after{content:"";position:fixed;top:calc(50% - 17px);left:calc(50% - 17px);width:34px;height:34px;border:3px solid var(--line);border-top-color:var(--muted);border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(1turn)}}
+body.failed #menuBtn{display:none}
+
+/* v25: في المظهر الغامق والكحلي آخر الصفحة يفضل غامق */
+html:is([data-theme=dark],[data-theme=navy]) .shop footer{background:var(--paper);color:var(--ink);border-top:1px solid var(--line)}
+html:is([data-theme=dark],[data-theme=navy]) .shop footer :is(a,.brand){color:var(--ink)}
+html:is([data-theme=dark],[data-theme=navy]) .pay-chips span{border-color:var(--line)}

@@ -13,7 +13,7 @@ const DB = (() => {
   ];
   function local(){let state={settings:{},products:SAMPLES,orders:[],pass:""};
     const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
-    return {mode:"local",async load(admin){return {status:{active:true},settings:normalizeSettings(state.settings),products:state.products.filter(p=>admin||(!p.hidden&&!p.soldOut))}},
+    return {mode:"local",async load(admin){return {status:{active:true},settings:normalizeSettings(state.settings),products:state.products.map(normalizeProduct).filter(p=>admin||(!p.hidden&&!p.soldOut))}},
       async hasAccount(){return !!state.pass},async isLoggedIn(){return sessionStorage.getItem("shop_session")===state.pass&&!!state.pass},
       async register(p){state.pass=await hash(p);sessionStorage.setItem("shop_session",state.pass)},
       async login(_,p){if(await hash(p)!==state.pass)throw Error("كلمة السر غير صحيحة");sessionStorage.setItem("shop_session",state.pass)},
@@ -67,12 +67,14 @@ const DB = (() => {
     const status=async t=>{try{return await send("/rest/v1/rpc/shop_status",{method:"POST",body:{p_shop_slug:SLUG},token:t})||{active:true}}catch(e){if(e.status===404)return {active:true};throw e}};
     const settings=async()=>{const sid=await shopId(),r=await send("/rest/v1/settings?shop_id=eq."+sid+"&select=data");return r[0]?.data||{}};
     const must=async p=>{const r=await p;if(!r?.length)throw Error("مفيش صلاحية، أو اشتراك المتجر انتهى");return r};
+    const view=(c,admin)=>{const {s,p,st={active:true}}=c;return {status:st,settings:normalizeSettings(s),products:p.map(x=>normalizeProduct({...x.data,id:x.id})).filter(x=>admin||(!x.hidden&&!x.soldOut))}};
     return {mode:"remote",
       async load(admin){
         let c=null;if(admin)dropCache();else try{c=JSON.parse(localStorage.getItem(CACHE))}catch{}
         if(c&&Date.now()-c.t<TTL)SHOP={id:c.id};
         else{const sid=await shopId(),[st,s,p]=await Promise.all([status(admin?await token():undefined),settings(),send("/rest/v1/products?shop_id=eq."+sid+"&select=id,data&order=created_at.desc&limit=1000")]);c={t:Date.now(),id:sid,s,p,st};if(!admin&&st.active!==false)try{localStorage.setItem(CACHE,JSON.stringify(c))}catch{}}
-        const {s,p,st={active:true}}=c;return {status:st,settings:normalizeSettings(s),products:p.map(x=>normalizeProduct({...x.data,id:x.id})).filter(x=>admin||(!x.hidden&&!x.soldOut))}},
+        return view(c,admin)},
+      cached(){try{return view(JSON.parse(localStorage.getItem(CACHE)),false)}catch{return null}},
       async hasAccount(){return true},
       async isLoggedIn(){const t=await token();if(!t)return false;const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:await shopId()},token:t});if(ok!==true)write(null);return ok===true},
       async login(email,password){const s=await send("/auth/v1/token?grant_type=password",{method:"POST",body:{email,password}});const sid=await shopId();const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:sid},token:s.access_token});if(ok!==true)throw Error("الحساب غير مخصص لإدارة هذا المتجر");write(s)},

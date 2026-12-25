@@ -513,7 +513,7 @@ async function checkout() {
     ${order.no ? `<p>رقم طلبك: <b>${order.no}</b></p>` : ""}
     <p>الإجمالي: <b>${total}</b>${order.fee === null ? " + التوصيل" : ""}</p>
     ${payBox}${transferBox}${depBox}
-    ${needsProof ? "<p>المنتجات محجوزة ليك ${num(Number(s.holdHours))} ساعة، حوّل وابعت الصورة قبلها.</p>" : ""}
+    ${needsProof ? `<p>المنتجات محجوزة ليك ${num(Number(s.holdHours))} ساعة، حوّل وابعت الصورة قبلها.</p>` : ""}
     ${url ? `<p>${needsProof ? "بعد التحويل خد <b>سكرين شوت</b> وابعتها على واتساب من الزرار اللي تحت." : "ابعت التفاصيل على واتساب علشان التأكيد يبقى أسرع."}</p><a class="button${needsProof ? " full" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${needsProof ? "ابعت السكرين على واتساب" : "إرسال على واتساب"}</a>` : "<p>هنتواصل معاك لتأكيد الطلب.</p>"}</div>`;
   $("#detail").onclick = null;
   swapLayer("#modal");
@@ -577,7 +577,14 @@ function fromUrl() {
 /* يجيب آخر تعديلات صاحب المتجر */
 let loadedAt = 0, loadError = "";
 async function reload() {
-  try { data = await DB.load(false); } catch (e) { loadError = e.message; return false; }
+  let next;
+  try { next = await DB.load(false); } catch (e) { loadError = e.message; return false; }
+  if (!loadedAt || JSON.stringify(next) !== JSON.stringify(data)) paint(next);
+  loadedAt = Date.now();
+  return true;
+}
+function paint(next) {
+  data = next;
   const first = !loadedAt, before = cart.length;
   loadedAt = Date.now();
   applySettings();
@@ -719,7 +726,12 @@ async function start() {
   favs = readList(FAV_KEY);
   Object.entries(readStore(CUSTOMER_KEY, {})).forEach(([k, v]) => { if (!SAVED_FIELDS.includes(k)) return; const el = $(`#orderForm [name="${k}"]`); if (el) el.value = v; });
   history.scrollRestoration = "manual";
-  if (!await reload()) {
+  /* لو الزبون زار قبل كده: المتجر يظهر فورًا من النسخة المحفوظة، والتحديث في الخلفية */
+  const saved = !location.hash && DB.cached?.(), ready = () => document.documentElement.classList.remove("loading");
+  if (saved) { paint(saved); bind(); ready(); }
+  const ok = await reload();
+  ready();
+  if (!ok && !saved) {
     document.body.classList.add("failed");
     $("#grid").innerHTML = "";
     $("#gridTitle").textContent = "المتجر مش متاح دلوقتي";
@@ -730,6 +742,7 @@ async function start() {
     $("#empty").classList.remove("hidden");
     return;
   }
+  if (saved) return;
   bind();
   if (location.hash.startsWith("#p=")) {
     /* رابط منتج مباشر: زر الرجوع يقفل المنتج ويفضل في المتجر */
