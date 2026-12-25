@@ -94,6 +94,7 @@ function readSettings() {
   if (!validPhone(next.phone)) throw new Error("رقم الواتساب غير صحيح (١١ رقم)");
   if (next.vodafoneCash && !/^010\d{8}$/.test(next.vodafoneCash)) throw new Error("رقم فودافون كاش لازم ١١ رقم ويبدأ بـ 010");
   if (next.cardLink && !/^https:\/\/\S+$/i.test(next.cardLink)) throw new Error("رابط الفيزا لازم يبدأ بـ https://");
+  if ([next.delivery, next.freeOver].some(v => v !== "" && !(Number(v) >= 0))) throw new Error("سعر التوصيل لازم يكون رقم صفر أو أكبر");
   if (!next.categories.length) throw new Error("اكتب قسم واحد على الأقل");
   if (f.password.value && f.password.value.length < 8) throw new Error("كلمة السر ٨ حروف على الأقل");
   return next;
@@ -219,7 +220,7 @@ async function enter() {
   data = await DB.load(true);
   if (!data.settings.name) return show("welcome");
   show("app");
-  try { secret = await DB.getPrivate(); } catch (e) { secret = null; toast("شغّل update.sql الجديد في Supabase: " + e.message); }
+  try { secret = await DB.getPrivate(); } catch (e) { secret = null; toast("تعذر تحميل أكواد الخصم والإشعارات: " + e.message); }
   $("#demo").classList.toggle("hidden", DB.mode !== "local");
   render();
   fillSettings();
@@ -253,6 +254,7 @@ async function start() {
     e.preventDefault();
     const f = e.target.elements;
     if (!validPhone(f.phone.value)) return toast("رقم الواتساب غير صحيح (١١ رقم)");
+    if (!f.name.value.trim()) return toast("اكتب اسم المتجر");
     run(e.submitter, async () => {
       await DB.saveSettings({ ...data.settings, name: f.name.value.trim(), phone: f.phone.value.trim() });
       await enter();
@@ -352,6 +354,7 @@ async function start() {
       sizes: split(f.sizes.value), colors: split(f.colors.value), description: f.description.value.trim(),
       base: editBase, images: [...images], isNew: f.isNew.checked, soldOut: f.stock.value !== "" && Number(f.stock.value) <= 0, hidden: f.hidden.checked
     };
+    if (!p.name) return toast("اكتب اسم المنتج");
     if (p.oldPrice && p.oldPrice <= p.price) return toast("السعر قبل الخصم لازم يكون أكبر من السعر");
     removed.delete(p.id);
     stage(p);
@@ -382,7 +385,7 @@ async function start() {
   $("#orders").onclick = e => {
     const b = e.target.closest("button");
     if (!b) return;
-    if (!confirm("حذف الطلب نهائيًا؟")) return;
+    if (!confirm("حذف الطلب نهائيًا؟ لو الطلب لسه متشحنش، الكمية هترجع للمخزون.")) return;
     run(b, async () => { await DB.deleteOrder(b.closest(".order").dataset.id); await loadOrders(); });
   };
 

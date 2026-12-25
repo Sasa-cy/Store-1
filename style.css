@@ -194,3 +194,13 @@ html[data-shape=round] :is(.button,.filter,.choice,.cart-trigger,.pay,input,sele
 html[data-shape=round] :is(.thumb,.arch,.hero-art>img,.detail-image){border-radius:32px!important}
 html[data-theme] #trackForm input,html[data-theme] #reviewForm :is(input,select,textarea){background:var(--card);color:var(--ink)}
 .button.dark,.button.dark:hover,.arch:nth-child(2),.tick,.announcement,.cart-trigger b,.filter.active,.choice.selected,.contact-strip .button.light{color:var(--on-accent,#fff)}
+
+/* لمسات احترافية */
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.card .thumb{transition:box-shadow .25s,transform .25s}
+@media(hover:hover){.card:hover .thumb{transform:translateY(-4px);box-shadow:0 14px 30px #0000001f}}
+.button:active:not(:disabled){transform:scale(.98)}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)!important}
+h1,h2,h3{text-wrap:balance}
+footer{border-top:1px solid var(--line)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}

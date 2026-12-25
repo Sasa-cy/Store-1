@@ -64,10 +64,11 @@ function updatePay() {
 
 const stars = n => "★".repeat(Math.round(n)) + "☆".repeat(5 - Math.round(n));
 /* ---------- التقييمات ---------- */
+const reviewCache = new Map();
 async function showReviews(pid) {
   const box = $("#reviews");
   let r;
-  try { r = await DB.reviews(pid); } catch { return; }
+  try { r = reviewCache.get(pid) || await DB.reviews(pid); reviewCache.set(pid, r); } catch { return; }
   if (!box.isConnected) return;
   box.innerHTML = `<h3>التقييمات ${r.count ? `<span class="stars">${stars(r.avg)}</span> <small>(${num(r.count)})</small>` : ""}</h3>
     ${r.list.map(x => `<div class="review"><b>${esc(x.name)}</b> <span class="stars">${stars(x.stars)}</span><p>${esc(x.comment)}</p></div>`).join("") || "<p>لسه مفيش تقييمات.</p>"}
@@ -82,7 +83,7 @@ async function showReviews(pid) {
     const no = Number(latinDigits(f.no.value).replace(/\D/g, "")), mobile = localMobile(f.mobile.value);
     if (!no || !mobile) return toast("اكتب رقم الطلب ورقم الموبايل");
     button.disabled = true;
-    try { await DB.addReview(pid, no, mobile, Number(f.stars.value), f.comment.value.trim()); toast("شكرًا على تقييمك"); await showReviews(pid); }
+    try { await DB.addReview(pid, no, mobile, Number(f.stars.value), f.comment.value.trim()); toast("شكرًا على تقييمك"); reviewCache.delete(pid); await showReviews(pid); }
     catch (err) { toast(err.status ? err.message : "تعذر الإرسال، جرّب تاني"); button.disabled = false; }
   };
 }
@@ -124,7 +125,7 @@ function toggleFav(id) {
 /* ---------- تفاصيل المنتج (لكل منتج رابط خاص #p=...) ---------- */
 function openProduct(id) {
   const p = findProduct(id);
-  if (!p) return;
+  if (!p) { closeAll(); return toast("المنتج غير متاح حاليًا"); }
   const chosen = { size: p.sizes.length === 1 ? p.sizes[0] : "", color: p.colors.length === 1 ? p.colors[0] : "", qty: 1 };
   const choices = (key, label, values) => values.length ? `<div class="label">${label}</div><div class="choices" data-key="${key}">
     ${values.map(v => `<button class="choice${chosen[key] === v ? " selected" : ""}" data-value="${esc(v)}">${esc(v)}</button>`).join("")}</div>` : "";
@@ -162,6 +163,7 @@ function openProduct(id) {
       if (p.sizes.length && !chosen.size) return toast("اختر المقاس أولًا");
       if (p.colors.length && !chosen.color) return toast("اختر اللون أولًا");
       const same = cart.find(x => x.id === p.id && x.size === chosen.size && x.color === chosen.color);
+      if (!same && cart.length >= 20) return toast("الحقيبة وصلت لأقصى عدد (٢٠ صنف)");
       if (same) same.qty = Math.min(10, same.qty + chosen.qty); else cart.push({ id: p.id, ...chosen });
       renderCart();
       closeAll();
@@ -188,7 +190,7 @@ function renderCart() {
   const used = {};
   cart = cart.filter(x => {
     const p = findProduct(x.id);
-    if (!p || p.soldOut) return false;
+    if (!p || p.soldOut || (p.sizes.length && !p.sizes.includes(x.size)) || (p.colors.length && !p.colors.includes(x.color))) return false;
     const max = Math.min(10, p.stock === "" ? 10 : p.stock) - (used[x.id] || 0);
     x.qty = Math.min(x.qty, max);
     used[x.id] = (used[x.id] || 0) + Math.max(0, x.qty);
@@ -256,6 +258,7 @@ async function checkout() {
   cart = [];
   coupon = null;
   form.elements.coupon.value = "";
+  renderCart();
   await reload();
   closeAll();
   $("#detail").innerHTML = `<div class="done"><div class="tick">✓</div>
@@ -281,8 +284,10 @@ function fromHash() {
 }
 
 /* يجيب آخر تعديلات صاحب المتجر */
+let loadedAt = 0;
 async function reload() {
   try { data = await DB.load(false); } catch { return false; }
+  loadedAt = Date.now();
   applySettings();
   renderProducts();
   renderCart();
@@ -338,10 +343,13 @@ async function start() {
   $("#applyCoupon").onclick = async () => {
     const code = $("#orderForm").elements.coupon.value.trim();
     coupon = null;
+    const button = $("#applyCoupon");
+    button.disabled = true;
     if (code) {
       try { const percent = await DB.checkCoupon(code); if (percent) coupon = { code, percent }; toast(percent ? `تم خصم ${num(percent)}٪` : "الكود غير صحيح"); }
       catch { toast("تعذر التأكد من الكود"); }
     }
+    button.disabled = false;
     renderCart();
   };
   $("#orderForm").elements.coupon.oninput = () => { if (coupon) { coupon = null; renderCart(); } };
@@ -350,10 +358,14 @@ async function start() {
     const f = e.target.elements, out = $("#trackResult");
     const no = Number(latinDigits(f.no.value).replace(/\D/g, "")), mobile = localMobile(f.mobile.value);
     if (!no || !mobile) return toast("اكتب رقم الطلب ورقم الموبايل");
+    const button = e.target.querySelector("button");
+    if (button.disabled) return;
+    button.disabled = true;
     try {
       const o = await DB.trackOrder(no, mobile);
       out.textContent = o ? `طلب #${o.no}: ${TRACK[o.status]} · ${money(o.total)}` : "مفيش طلب بالبيانات دي";
     } catch { out.textContent = "تعذر التتبع، جرّب تاني"; }
+    finally { button.disabled = false; }
   };
   $("#contactBtn").onclick = () => {
     const url = waUrl("السلام عليكم، عندي استفسار عن المنتجات.");
@@ -361,7 +373,7 @@ async function start() {
     window.open(url, "_blank", "noopener");
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeAll(); });
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) reload(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - loadedAt > 60000) reload(); });
   addEventListener("hashchange", fromHash);
   fromHash();
 }
