@@ -15,7 +15,7 @@ const DB = (() => {
     const priv=()=>state.priv||{notify_phone:"",notify_key:"",coupons:""},no=m=>async()=>{throw Error(m+" مش متاح في وضع التجربة")};
     const hash=async t=>[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join("");
     const api={mode:"local",
-      async getPrivate(){return priv()},async savePrivate(v){state.priv=v},async listReviews(){return []},async listRequests(){return state.requests||[]},async requestStock(product_id,want,mobile){(state.requests||=[]).unshift({product_id,want,mobile})},
+      async getPrivate(){return priv()},async savePrivate(v){state.priv=v},async listReviews(){return []},async listRequests(){return state.requests||[]},async deleteRequest(w){state.requests=(state.requests||[]).filter(x=>!(x.product_id===w.product_id&&x.want===w.want&&x.mobile===w.mobile))},async requestStock(product_id,want,mobile){(state.requests||=[]).unshift({product_id,want,mobile})},
       async checkCoupon(c){const l=priv().coupons.split("\n").map(x=>x.split("=").map(y=>y.trim())).find(x=>x[0]===c.toUpperCase());return l?Number(l[1]):null},
       async trackOrder(n,m){return state.orders.find(o=>o.no===n&&o.customer.mobile===m)||null},
       async report(){const d=state.orders.filter(o=>["confirmed","shipped","done"].includes(o.status)),q={};d.forEach(o=>o.items.forEach(i=>q[i.name]=(q[i.name]||0)+i.qty));return {periods:[{name:"كل الوقت",count:d.length,total:d.reduce((a,o)=>a+o.total-(o.fee||0),0)}],top:Object.entries(q).map(([name,qty])=>({name,qty}))}},
@@ -29,7 +29,7 @@ const DB = (() => {
       async deleteProduct(p){state.products=state.products.filter(x=>x.id!==p.id)},
       async createOrder(items,c){const rows=items.map(x=>({...x,...state.products.find(p=>p.id===x.id)}));const o={id:newId("o"),no:1001+state.orders.length,createdAt:new Date().toISOString(),status:"new",customer:c,items:rows,...orderTotals(rows,state.settings,c.gov)};const pct=c.coupon&&await api.checkCoupon(c.coupon);if(pct){o.coupon=c.coupon;o.discount=Math.round(o.sub*pct/100);o.total-=o.discount}state.orders.unshift(o);return o},
       async listOrders(){return state.orders},async setOrderStatus(id,status){state.orders=state.orders.map(o=>o.id===id?{...o,status}:o)},async deleteOrder(id){state.orders=state.orders.filter(o=>o.id!==id)}};
-    for(const k of ["register","saveSettings","saveProduct","deleteProduct","createOrder","setOrderStatus","deleteOrder","savePrivate","requestStock"]){const f=api[k].bind(api);api[k]=async(...a)=>{const r=await f(...a);localStorage.setItem("demo_store",JSON.stringify(state));return r}}
+    for(const k of ["register","saveSettings","saveProduct","deleteProduct","createOrder","setOrderStatus","deleteOrder","savePrivate","requestStock","deleteRequest"]){const f=api[k].bind(api);api[k]=async(...a)=>{const r=await f(...a);localStorage.setItem("demo_store",JSON.stringify(state));return r}}
     return api;
   }
   function remote(){
@@ -89,7 +89,8 @@ const DB = (() => {
       async hasAccount(){return true},
       async isLoggedIn(){const t=await token();if(!t)return false;const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:await shopId()},token:t});if(ok!==true)write(null);return ok===true},
       async login(email,password){const s=await send("/auth/v1/token?grant_type=password",{method:"POST",body:{email,password}});const sid=await shopId();const ok=await send("/rest/v1/rpc/is_shop_admin",{method:"POST",body:{p_shop_id:sid},token:s.access_token});if(ok!==true)throw Error("الحساب غير مخصص لإدارة هذا المتجر");write(s)},
-      async logout(){write(null)},async changePassword(password){await owner("/auth/v1/user",{method:"PUT",body:{password}})},
+      async logout(){try{const t=await token();if(t)await send("/auth/v1/logout?scope=local",{method:"POST",token:t})}catch{}write(null)},
+      async changePassword(password){await owner("/auth/v1/user",{method:"PUT",body:{password}});await owner("/auth/v1/logout?scope=others",{method:"POST"}).catch(()=>{})},
       async saveSettings(v){const sid=await shopId(),old=await settings(),next={...v,logo:await upload(v.logo),heroImage:await upload(v.heroImage)};await must(owner("/rest/v1/settings",{method:"POST",body:{shop_id:sid,data:next},headers:{Prefer:"resolution=merge-duplicates,return=representation"}}));await removeImages([old.logo,old.heroImage].filter(x=>x!==next.logo&&x!==next.heroImage));return next},
       async saveProduct(p){const sid=await shopId(),old=p.id?(await owner("/rest/v1/products?shop_id=eq."+sid+"&id=eq."+encodeURIComponent(p.id)+"&select=data"))[0]?.data:null;const {base,...q}=p;
         /* الكميات اللي صاحب المتجر ملمسهاش تفضل زي ما هي في السيرفر (ممكن يكون اتباع منها) */
@@ -109,6 +110,7 @@ const DB = (() => {
       async testNotify(){return owner("/rest/v1/rpc/test_notify",{method:"POST",body:{p_shop_id:await shopId()}})},
       async requestStock(pid,want,mobile){return send("/rest/v1/rpc/request_stock",{method:"POST",body:{p_shop_slug:SLUG,p_product:pid,p_want:want,p_mobile:mobile}})},
       async listRequests(){return owner("/rest/v1/stock_requests?shop_id=eq."+await shopId()+"&select=product_id,want,mobile&order=created_at.desc&limit=200")},
+      async deleteRequest(w){const sid=await shopId(),e=encodeURIComponent;await must(owner(`/rest/v1/stock_requests?shop_id=eq.${sid}&product_id=eq.${e(w.product_id)}&want=eq.${e(w.want)}&mobile=eq.${e(w.mobile)}`,{method:"DELETE",headers:{Prefer:"return=representation"}}))},
       async recover(email){return send("/auth/v1/recover?redirect_to="+encodeURIComponent(location.href.split("#")[0]),{method:"POST",body:{email}})},
       async resetPassword(token,password){return send("/auth/v1/user",{method:"PUT",body:{password},token})},
       async latestOrder(){return owner("/rest/v1/orders?shop_id=eq."+await shopId()+"&select=id&order=created_at.desc&limit=1")},

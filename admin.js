@@ -2,7 +2,7 @@
 const pending = new Map(), removed = new Set();
 const PRIVATE = ["notify_phone", "notify_key", "coupons"];
 let settingsDirty = false, saving = false, secret = null, formDirty = false, busyImages = 0;
-let orderFilter = "", ordersLoaded = false;
+let orderFilter = "", ordersLoaded = false, wanted = [];
 const SWATCHES = ["#8a5a3b","#141312","#b23a48","#e0576b","#d9480f","#e8890c","#b08900","#2f7d4f","#0f766e","#0e7490","#1d4ed8","#4338ca","#7c3aed","#a21caf","#be185d","#475569"];
 let data, orders = [], images = [], editId = "", editBase = null, pictures = { logo: "", heroImage: "" };
 const STATUS = { new: "جديد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
@@ -134,7 +134,7 @@ function readSettings() {
 
 function readPrivate() {
   const f = $("#settingsForm").elements;
-  const v = { notify_phone: latinDigits(f.notify_phone.value).replace(/[\s-]/g, ""), notify_key: f.notify_key.value.trim(), coupons: latinDigits(f.coupons.value).trim().toUpperCase() };
+  const v = { notify_phone: latinDigits(f.notify_phone.value).replace(/[\s-]/g, "").replace(/^00/, "+"), notify_key: f.notify_key.value.trim(), coupons: latinDigits(f.coupons.value).trim().toUpperCase() };
   if (v.notify_phone && !validPhone(v.notify_phone)) throw new Error("رقم الإشعار غير صحيح");
   const bad = v.coupons.split("\n").map(l => l.trim()).filter(Boolean).find(l => !/^[^=\s]{2,20}\s*=\s*([1-9]|[1-8]\d|90)(\s*=\s*(\d{4}-\d{2}-\d{2})?(\s*=\s*\d{1,6})?)?$/.test(l));
   if (bad) throw new Error(`راجع كود الخصم: ${bad}`);
@@ -155,8 +155,8 @@ async function loadReviews() {
     $("#reviewList").innerHTML = list.map(r => `<div class="order" data-id="${esc(r.id)}">
       <header><b>${esc(r.name)} · ${num(r.stars)} من ٥</b><span>${esc(data.products.find(p => p.id === r.product_id)?.name || "")}</span></header>
       <p>${esc(r.comment)}</p><button class="button">حذف</button></div>`).join("") || '<p class="empty">لسه مفيش تقييمات.</p>';
-    const wanted = await DB.listRequests();
-    $("#reviewList").insertAdjacentHTML("beforeend", "<h3>مستنيين المنتج يتوفر</h3>" + (wanted.map(w => `<p>${esc(data.products.find(p => p.id === w.product_id)?.name || "")} ${esc(w.want)} · <a href="https://wa.me/${waNumber(w.mobile)}" target="_blank" rel="noopener">${esc(w.mobile)}</a></p>`).join("") || "<p>مفيش طلبات.</p>"));
+    wanted = await DB.listRequests();
+    $("#reviewList").insertAdjacentHTML("beforeend", "<h3>مستنيين المنتج يتوفر</h3>" + (wanted.map((w, i) => `<p>${esc(data.products.find(p => p.id === w.product_id)?.name || "")} ${esc(w.want)} · <a href="https://wa.me/${waNumber(w.mobile)}" target="_blank" rel="noopener">${esc(w.mobile)}</a> <button type="button" class="button" data-w="${i}">تم، امسحه</button></p>`).join("") || "<p>مفيش طلبات.</p>"));
   });
 }
 
@@ -197,7 +197,7 @@ function renderOrders() {
     <ul>${o.items.map(x => `<li>${esc(x.name)} × ${num(x.qty)} ${[x.size, x.color].filter(Boolean).map(esc).join(" · ")}</li>`).join("")}</ul>
     ${o.discount ? `<p>خصم ${esc(o.coupon)}: ${money(o.discount)}</p>` : ""}
     <p class="total"><span>الإجمالي</span><span>${money(o.total)}${o.fee === null ? " + التوصيل" : ""}</span></p>
-    ${o.status === "new" && o.stockHeld === false && ["vodafone", "transfer", "card", "deposit"].includes(o.customer.payment) ? '<p class="held">⏰ مدة الحجز خلصت والكمية رجعت للمخزون. راجع التحويل قبل ما تأكد.</p>' : ""}
+    ${o.status === "new" && o.stockHeld === false && ["vodafone", "transfer", "card", "deposit"].includes(o.customer.payment) ? `<p class="held">${o.customer.noHold ? "الكمية مش محجوزة وهتتخصم لما تأكد. راجع التحويل قبل التأكيد." : "⏰ مدة الحجز خلصت والكمية رجعت للمخزون. راجع التحويل قبل ما تأكد."}</p>` : ""}
     ${o.customer.payment === "cod" ? '<p class="paid">الدفع عند الاستلام</p>' : o.customer.payment === "deposit" ? `<p class="paid">عربون ${money(o.customer.deposit)} · الباقي ${money(o.total - o.customer.deposit)} · راجع صورة التحويل على واتساب</p>` : o.customer.payment === "vodafone" ? `<p class="paid">فودافون كاش من ${esc(o.customer.payFrom)} · راجع التحويل قبل التأكيد</p>` : o.customer.payment === "transfer" ? '<p class="paid">تحويل · راجع صورة التحويل على واتساب والفلوس قبل التأكيد</p>' : o.customer.payment === "card" ? '<p class="paid">فيزا · راجع الدفع في حساب شركة الدفع قبل التأكيد</p>' : ""}
     
     <div class="actions">
@@ -359,6 +359,10 @@ async function start() {
     run(e.target, async () => { await DB.recover(email); toast("لو الإيميل مسجل هيوصلك رابط"); });
   };
   const link = new URLSearchParams(location.hash.slice(1));
+  if (link.get("error")) {
+    history.replaceState(null, "", location.pathname + location.search);
+    toast("الرابط انتهى أو اتستخدم قبل كده، اطلب رابط جديد");
+  }
   if (link.get("type") === "recovery") {
     const password = prompt("اكتب كلمة السر الجديدة (٨ حروف على الأقل)");
     history.replaceState(null, "", location.pathname + location.search);
@@ -410,7 +414,12 @@ async function start() {
   };
   $("#reviewList").onclick = e => {
     const b = e.target.closest("button");
-    if (!b || !confirm("حذف التقييم؟")) return;
+    if (!b) return;
+    if (b.dataset.w !== undefined) {
+      if (!confirm("تمسح الطلب ده من قايمة الانتظار؟")) return;
+      return run(b, async () => { await DB.deleteRequest(wanted[b.dataset.w]); await loadReviews(); });
+    }
+    if (!confirm("حذف التقييم؟")) return;
     run(b, async () => { await DB.deleteReview(b.closest(".order").dataset.id); await loadReviews(); });
   };
   $("#backup").onclick = e => run(e.target, async () => {
@@ -544,8 +553,6 @@ async function start() {
     const id = e.target.closest(".order").dataset.id;
     const select = e.target;
     run(select, async () => { await DB.setOrderStatus(id, select.value); data = await DB.load(true); await loadOrders(); toast("تم تحديث الحالة");
-      if (select.value === "done" && confirm("هل ترغب في حذف الطلب؟")) { await DB.deleteOrder(id); await loadOrders(); toast("اتمسح الطلب"); }
-   
     })
       .then(ok => { if (!ok) renderOrders(); });
   };
@@ -553,8 +560,10 @@ async function start() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.act === "print") return printInvoice(orders.find(o => o.id === b.closest(".order").dataset.id));
-    if (!confirm("تأكيد حذف الطلب")) return;
-    run(b, async () => { await DB.deleteOrder(b.closest(".order").dataset.id); await loadOrders(); });
+    const id = b.closest(".order").dataset.id;
+    const counted = ["confirmed", "shipped", "done"].includes(orders.find(o => o.id === id)?.status);
+    if (!confirm(counted ? "الطلب ده محسوب في المبيعات. لو مسحته هيختفي من التقارير والزبون مش هيقدر يتتبعه أو يقيّمه. تمسحه؟" : "تأكيد حذف الطلب")) return;
+    run(b, async () => { await DB.deleteOrder(id); await loadOrders(); });
   };
 
   $$("[data-image]").forEach(input => input.onchange = async () => {

@@ -4,7 +4,8 @@ const CART_KEY = "shop_cart:" + SHOP_KEY, CUSTOMER_KEY = "shop_customer:" + SHOP
 const SAVED_FIELDS = ["name", "mobile", "gov", "address"];
 const PAY = { cod: "الدفع عند الاستلام", card: "فيزا", vodafone: "فودافون كاش", transfer: "إنستاباي / محفظة", deposit: "عربون والباقي عند الاستلام" };
 const TRACK = { new: "استلمنا طلبك ومستني التأكيد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
-const PAGE = 24, SEEN_KEY = "shop_seen:" + SHOP_KEY;
+const PAGE = 24, SEEN_KEY = "shop_seen:" + SHOP_KEY, REQ_KEY = "shop_req:" + SHOP_KEY;
+let lastReq = null;
 function renderSeen() {
   const items = readList(SEEN_KEY).map(id => findProduct(id)).filter(Boolean);
   $("#seen").innerHTML = items.map(card).join("");
@@ -517,17 +518,25 @@ async function checkout() {
   c.coupon = latinDigits(c.coupon || "").toUpperCase();
   const direct = !!buyNow;
   const items = bagRows().map(x => ({ id: x.id, size: x.size, color: x.color, qty: x.qty }));
+  /* نفس الطلب = نفس الرقم السري، علشان لو النت قطع وبعته تاني مايتسجلش مرتين */
+  const sig = JSON.stringify([items, c]);
+  lastReq = lastReq || readStore(REQ_KEY, null);
+  if (lastReq?.sig !== sig) lastReq = { sig, key: Date.now().toString(36) + Math.random().toString(36).slice(2, 10) };
+  writeStore(REQ_KEY, lastReq);
+  c.req = lastReq.key;
   let order;
   sending = true;
   $("#checkout").disabled = true;
   $("#checkout").textContent = "جاري إرسال الطلب...";
   try { order = await DB.createOrder(items, c); }
   catch (e) {
-    toast(e.rejected ? e.message : "تعذر إرسال الطلب، اتأكد من النت وجرّب تاني");
+    toast(e.rejected ? e.message : "تعذر إرسال الطلب، اتأكد من النت ودوس تأكيد تاني (مش هيتسجل مرتين)");
     if (e.rejected) await reload();
     return;
   } finally { sending = false; $("#checkout").disabled = false; $("#checkout").textContent = "تأكيد الطلب"; }
 
+  lastReq = null;
+  writeStore(REQ_KEY, null);
   const s = data.settings, total = money(order.total);
   pixel("Purchase", "CompletePayment", order.total);
   const dep = c.payment === "deposit" ? order.deposit ?? depositAmount(s, order.total) : 0;
@@ -549,7 +558,7 @@ async function checkout() {
     ${order.no ? `<p>رقم طلبك: <b>${order.no}</b></p>` : ""}
     <p>الإجمالي: <b>${total}</b>${order.fee === null ? " + التوصيل" : ""}</p>
     ${payBox}${transferBox}${depBox}
-    ${needsProof ? `<p>المنتجات محجوزة ليك ${num(Number(s.holdHours))} ساعة، حوّل وابعت الصورة قبلها.</p>` : ""}
+    ${needsProof ? `<p>${s.holdHours === "0" ? "حوّل وابعت الصورة علشان نأكد طلبك." : `المنتجات محجوزة ليك ${num(Number(s.holdHours))} ساعة، حوّل وابعت الصورة قبلها.`}</p>` : ""}
     ${url ? `<p>${needsProof ? "بعد التحويل خد <b>سكرين شوت</b> وابعتها على واتساب من الزرار اللي تحت." : "ابعت التفاصيل على واتساب علشان التأكيد يبقى أسرع."}</p><a class="button${needsProof ? " full" : ""}" href="${esc(url)}" target="_blank" rel="noopener">${needsProof ? "ابعت السكرين على واتساب" : "إرسال على واتساب"}</a>` : "<p>هنتواصل معاك لتأكيد الطلب.</p>"}</div>`;
   $("#detail").onclick = null;
   swapLayer("#modal");

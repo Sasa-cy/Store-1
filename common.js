@@ -56,7 +56,7 @@ const parseZones = text => Object.fromEntries(String(text || "").split("\n").map
 const list = v => Array.isArray(v) ? v.map(x => String(x).trim()).filter(Boolean) : [];
 
 function normalizeSettings(raw) {
-  const s = Object.assign({ eyebrow: "مجموعة الموسم الجديد", helpTitle: "محتاج مساعدة؟", helpText: "ابعت لنا على واتساب ونرد عليك.", benefit: "اختيارات متنوعة", proof: "on", holdHours: "24", fbPixel: "", ttPixel: "" }, DEFAULT_SETTINGS, raw);
+  const s = Object.assign({ eyebrow: "مجموعة الموسم الجديد", helpTitle: "محتاج مساعدة؟", helpText: "ابعت لنا على واتساب ونرد عليك.", benefit: "اختيارات متنوعة", proof: "on", holdHours: "6", fbPixel: "", ttPixel: "" }, DEFAULT_SETTINGS, raw);
   s.categories = list(s.categories);
   if (!s.categories.length) s.categories = [...DEFAULT_SETTINGS.categories];
   if (!/^#[0-9a-f]{6}$/i.test(s.accent)) s.accent = DEFAULT_SETTINGS.accent;
@@ -96,7 +96,12 @@ function applyBrand(s) {
 }
 
 /* رقم مكتوب بأي لوحة مفاتيح (عربي أو إنجليزي) */
-const toNumber = v => { const t = latinDigits(v).replace(/[,٬\s]/g, "").replace("٫", "."); return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN; };
+const toNumber = v => {
+  let t = latinDigits(v).replace(/[\s٬]/g, "").replace("٫", ".").replace(/،/g, ",");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, ""); // 1,500 = ألف وخمسمية
+  else t = t.replace(/^(\d+),(\d{1,2})$/, "$1.$2"); // 99,50 = تسعة وتسعين ونص
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+};
 
 let toastTimer;
 function toast(msg) {
