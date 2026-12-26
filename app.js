@@ -106,13 +106,12 @@ function applySettings() {
     .filter(x => safeLink(x[1])).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`).join("");
 }
 
-const depositReady = s => !!(depositAmount(s, Infinity) && (s.depositWallet || s.depositInsta || /^https:\/\//i.test(s.depositLink)));
 const payMethods = s => {
   const m = [];
   if (s.vodafoneCash) m.push("vodafone");
   if (/^https:\/\//i.test(s.cardLink)) m.push("card");
   if (s.transferInfo) m.push("transfer");
-  if (depositReady(s)) m.push("deposit");
+  if ((s.vodafoneCash || s.transferInfo) && depositAmount(s, Infinity)) m.push("deposit");
   if (s.cod === "on" || !m.length) m.unshift("cod");
   return m;
 };
@@ -125,7 +124,7 @@ function renderPay() {
 function updatePay() {
   const pick = $("#payMethods input:checked")?.value;
   $("#orderForm").elements.payFrom.classList.toggle("hidden", pick !== "vodafone");
-  $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}`
+  $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}`
     : pick === "transfer" ? `بعد تأكيد الطلب هتحوّل المبلغ${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}`
     : pick === "card" ? "بعد تأكيد الطلب هتفتح صفحة الدفع الآمنة بالفيزا"
     : pick === "deposit" ? `هتحوّل نص المبلغ عربون${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}، والباقي عند الاستلام` : "";
@@ -501,7 +500,7 @@ async function checkout() {
   const payBox = c.payment === "vodafone" ? `<p>حوّل <b>${total}</b> فودافون كاش على</p><p class="pay-number" dir="ltr">${esc(s.vodafoneCash)}</p>`
     : c.payment === "card" ? `<p>ادفع <b>${total}</b> بالفيزا واكتب رقم الطلب في الدفع</p><a class="button dark" href="${esc(s.cardLink)}" target="_blank" rel="noopener">ادفع بالفيزا</a>` : "";
   const needsProof = s.proof !== "off" && ["vodafone", "transfer", "deposit"].includes(c.payment);
-  const depBox = dep ? `<p>ادفع العربون <b>${money(dep)}</b></p>${[["محفظة", s.depositWallet], ["إنستاباي", s.depositInsta]].filter(x => x[1]).map(([t, v]) => `<p>${t}</p><p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}${/^https:\/\//i.test(s.depositLink) ? `<a class="button dark" href="${esc(s.depositLink)}" target="_blank" rel="noopener">ادفع العربون بالفيزا</a>` : ""}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
+  const depBox = dep ? `<p>حوّل العربون <b>${money(dep)}</b> على</p>${[s.vodafoneCash, s.transferInfo].filter(Boolean).map(v => `<p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
   const transferBox = c.payment === "transfer" ? `<p>حوّل <b>${total}</b> على</p><p class="pay-number" dir="auto">${esc(s.transferInfo)}</p>` : "";
   if (!direct) cart = [];
   buyNow = null;
@@ -613,6 +612,8 @@ function bind() {
     if (!link) return;
     const cat = link.dataset.cat, target = link.getAttribute("href");
     if (cat) setCategory(cat);
+    /* الرئيسية تخرج من المفضلة والبحث، لأنهم بيخفوا أعلى الصفحة */
+    if (target === "#home" && (favOnly || $("#search").value)) setCategory("الكل");
     /* تنقل داخل الصفحة من غير ما يملا تاريخ المتصفح */
     if (!target) return;
     e.preventDefault();
@@ -629,6 +630,9 @@ function bind() {
   $("#search").oninput = () => {
     clearTimeout(typing);
     typing = setTimeout(() => {
+      /* البحث يدور في كل المنتجات، مش في القسم أو المفضلة بس */
+      const q = $("#search").value;
+      if (q.trim() && (category !== "الكل" || favOnly)) { setCategory("الكل"); $("#search").value = q; }
       refreshList(false);
       if ($("#search").value.trim()) $("#products").scrollIntoView({ behavior: "instant" });
     }, 180);
@@ -644,7 +648,7 @@ function bind() {
   $("#loadMore").onclick = loadMore;
   if ("IntersectionObserver" in window) new IntersectionObserver(x => { if (x[0].isIntersecting) loadMore(); }, { rootMargin: "400px" }).observe($("#loadMore"));
 
-  const showFavs = () => { $("#search").value = ""; setFavOnly(!favOnly); $("#products").scrollIntoView(); };
+  const showFavs = () => { const on = !favOnly; setCategory("الكل"); setFavOnly(on); $("#products").scrollIntoView(); };
   const openCart = () => { buyNow = null; setStep("bag"); renderCart(); openLayer("#drawer"); };
   $("#favFilter").onclick = showFavs;
   $("#menuBtn").onclick = () => openLayer("#sideMenu");
