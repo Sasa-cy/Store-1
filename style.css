@@ -351,7 +351,36 @@ html:is([data-theme=dark],[data-theme=navy]) .shop footer{background:var(--paper
 html:is([data-theme=dark],[data-theme=navy]) .shop footer :is(a,.brand){color:var(--ink)}
 html:is([data-theme=dark],[data-theme=navy]) .pay-chips span{border-color:var(--line)}
 
-/* v26: خط الموقع بيكبّر العرض الطبيعي لخانة البحث فكانت بتزق الصفحة */
-input,select,textarea{min-width:0;max-width:100%}
+/* v30: البحث كان ممكن يطلع أعرض من الشاشة حسب الخط، فالصفحة تتحرك يمين وشمال */
+html{overflow-x:hidden;overflow-x:clip}
 .search-box{min-width:0}
 .search-box input{width:0}
+@media(max-width:760px){
+  .header-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto}
+  .header-row .search-box{display:none;grid-column:1/-1;width:100%;margin:4px 0 0}
+  .header-row.search-open .search-box{display:flex}
+}
+
+/* v34: صقل التصميم */
+.thumb em{top:8px;bottom:auto;right:8px}
+.thumb em.sale{direction:ltr}
+.shop .site-header{background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(12px)}
+.shop .announcement{background:var(--ink);color:var(--paper);letter-spacing:0;padding:8px 12px}
+.shop .hero{background:var(--soft)}
+.shop .hero h1{line-height:1.3;letter-spacing:0}
+.shop .button{min-height:48px}
+.shop .hero .button{padding-inline:36px}
+.shop .rail-head h2,.shop .section-heading h2,.shop .track h2{letter-spacing:0}
+.shop .thumb{margin-bottom:12px}
+.shop .price b{font-variant-numeric:tabular-nums}
+.shop .track{max-width:var(--wrap);margin:auto}
+.shop footer{padding-top:56px;line-height:1.9}
+.foot-bottom{grid-column:1/-1;margin:0;padding-top:18px;border-top:1px solid color-mix(in srgb,currentColor 18%,transparent);font-size:12px;opacity:.75}
+@media(max-width:760px){.shop .hero h1{font-size:30px}.shop footer{padding-top:36px}}
+
+/* v36 */
+.thumb em.out{background:var(--ink);color:var(--paper)}
+.card-wrap.out .thumb :is(img,svg){filter:grayscale(1) opacity(.55)}
+.detail.sold :is(.buy-bar,.stepper){display:none}
+#notifyForm{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+#notifyForm input{width:100%;padding:11px 13px;font-size:16px}

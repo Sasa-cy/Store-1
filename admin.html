@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=24">
-  <link rel="stylesheet" href="admin.css?v=24">
+  <link rel="stylesheet" href="style.css?v=36">
+  <link rel="stylesheet" href="admin.css?v=36">
 </head>
 <body class="panel">
   <form class="login hidden" id="auth" novalidate>
@@ -41,13 +41,13 @@
     <div class="demo hidden" id="subNotice" role="alert"></div>
     <div class="demo hidden" id="demo">⚠️ وضع التجربة: التعديلات محفوظة على المتصفح ده بس. علشان تظهر لكل الزبائن اربط قاعدة البيانات.</div>
     <div class="stats" id="stats"></div>
-    <div class="filters tabs">
-      <button class="filter active" data-tab="products">المنتجات</button>
-      <button class="filter" data-tab="orders">الطلبات <b class="tab-badge hidden" id="newBadge"></b></button>
-      <button class="filter" data-tab="report">التقارير</button>
-      <button class="filter" data-tab="reviews">التقييمات والطلبات المنتظرة</button>
-      <button class="filter" data-tab="settings">إعدادات المتجر</button>
-    </div>
+    <nav class="tabs" aria-label="أقسام اللوحة">
+      <button type="button" class="active" data-tab="products"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3"/></svg><span>المنتجات</span></button>
+      <button type="button" data-tab="orders"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6"/></svg><span>الطلبات</span> <b class="tab-badge hidden" id="newBadge"></b></button>
+      <button type="button" data-tab="report"><svg viewBox="0 0 24 24"><path d="M5 20V11M12 20V4M19 20v-6"/></svg><span>التقارير</span></button>
+      <button type="button" data-tab="reviews"><svg viewBox="0 0 24 24"><path d="m12 3 2.6 5.6 6 .7-4.5 4.100 1.2 6-5.3-3-5.3 3 1.2-6L3.4 9.3l6-.7z"/></svg><span>التقييمات</span></button>
+      <button type="button" data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"/></svg><span>الإعدادات</span></button>
+    </nav>
 
     <section data-section="products">
       <div class="toolbar"><button class="button dark" id="newProduct">＋ منتج جديد</button><input id="adminSearch" type="search" placeholder="ابحث في منتجاتك..."></div>
@@ -67,7 +67,7 @@
         <div id="preview" class="preview wide"></div>
         <label class="check"><input type="checkbox" name="isNew"> علامة «جديد»</label>
         <label class="check"><input type="checkbox" name="hidden"> إخفاء من المتجر</label>
-        <div class="wide actions"><button class="button dark">تمام</button><button type="button" class="button" id="cancel">إلغاء</button></div>
+        <div class="wide actions"><button class="button dark">حفظ المنتج</button><button type="button" class="button" id="cancel">إلغاء</button></div>
       </form>
       <div id="list"></div>
     </section>
@@ -75,7 +75,7 @@
     <section data-section="orders" class="hidden">
       <div class="toolbar"><input id="orderSearch" type="search" placeholder="رقم الطلب أو الاسم أو الموبايل" aria-label="بحث في الطلبات"><button class="button" id="refreshOrders">تحديث</button></div>
       <div class="filters" id="orderFilters"></div>
-      <p class="demo">⚠️ يجب إزالة الطلبات المكتملة حتى لا تمتلئ المساحة. نزّل نسخة احتياطية الأول، لأن الطلب المحذوف بيتشال من تقرير المبيعات.</p>
+      <p class="hint">مش محتاج تمسح الطلبات المكتملة. الطلب المحذوف بيتشال من تقرير المبيعات.</p>
       <div id="orders"></div>
     </section>
 
@@ -88,7 +88,9 @@
     </section>
 
     <section data-section="settings" class="hidden">
-      <form id="settingsForm" class="form">
+      <form id="settingsForm">
+        <div class="jump"><button type="button" data-jump="s-store">بيانات المتجر</button><button type="button" data-jump="s-home">الصفحة الرئيسية</button><button type="button" data-jump="s-ads">الإعلانات</button><button type="button" data-jump="s-pay">الدفع</button><button type="button" data-jump="s-deposit">العربون</button><button type="button" data-jump="s-delivery">التوصيل</button><button type="button" data-jump="s-contact">التواصل</button><button type="button" data-jump="s-notify">إشعار الطلبات على واتساب</button><button type="button" data-jump="s-coupons">أكواد الخصم</button><button type="button" data-jump="s-backup">النسخة الاحتياطية</button><button type="button" data-jump="s-security">الأمان</button></div>
+        <fieldset class="form" id="s-store">
         <h3>بيانات المتجر</h3>
         <label>اسم المتجر<input name="name" maxlength="40" required></label>
         <label>رقم واتساب لاستقبال الطلبات<input name="phone" type="tel" placeholder="01XXXXXXXXX" required></label>
@@ -98,7 +100,8 @@
         <label>تصميم المتجر<select name="theme"><option value="classic">أبيض</option><option value="cream">كريمي</option><option value="rose">وردي</option><option value="mint">أخضر هادي</option><option value="dark">أسود</option><option value="navy">كحلي</option></select></label>
         <label>شكل الحواف<select name="shape"><option value="normal">عادي</option><option value="round">مدوّر</option><option value="sharp">حاد</option></select></label>
         <label>الأقسام (افصل بفاصلة)<input name="categories"></label>
-
+        </fieldset>
+        <fieldset class="form" id="s-home">
         <h3>الصفحة الرئيسية</h3>
         <label class="wide">الشريط العلوي<input name="announcement"></label>
         <label class="wide">العنوان الكبير<input name="heroTitle"></label>
@@ -110,56 +113,76 @@
         <label>ميزة المتجر<input name="benefit"></label>
         <label>عنوان المساعدة<input name="helpTitle"></label>
         <label>نص المساعدة<input name="helpText"></label>
+        </fieldset>
+        <fieldset class="form" id="s-ads">
         <h3>الإعلانات</h3>
         <label>رقم Facebook Pixel<input name="fbPixel"></label>
         <label>كود TikTok Pixel<input name="ttPixel"></label>
+        </fieldset>
+        <fieldset class="form" id="s-pay">
         <h3>الدفع</h3>
-        <label>صورة التحويل<select name="proof"><option value="on">اطلبها من الزبون</option><option value="off">من غير صورة</option></select></label>
+        <label>إثبات التحويل (صورة)<select name="proof"><option value="on">اطلبها من الزبون</option><option value="off">من غير صورة</option></select></label>
         <label>مدة حجز المخزون<select name="holdHours"><option value="2">ساعتين</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option></select></label>
         
         <label>الدفع عند الاستلام<select name="cod"><option value="">مقفول (يشتغل لوحده لو مفيش طرق تانية)</option><option value="on">شغال</option></select></label>
-        <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
         <label>رقم فودافون كاش<input name="vodafoneCash" type="tel" dir="ltr" placeholder="010XXXXXXXX"></label>
         <label>رابط الدفع بالفيزا<input name="cardLink" type="url" dir="ltr" placeholder="https://"></label>
         <label class="wide">إنستاباي أو محفظة تانية (أورانج / اتصالات / وي)<input name="transferInfo" dir="auto" maxlength="80"></label>
-        <p class="wide hint">العربون بيتحوّل على فودافون كاش أو المحفظة. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
-
-        <h3>التوصيل والتواصل</h3>
+        <p class="wide hint">رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
+        </fieldset>
+        <fieldset class="form" id="s-deposit">
+        <h3>العربون</h3>
+        <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
+        <label>محفظة العربون<input name="depositWallet" type="tel" dir="ltr" placeholder="01XXXXXXXXX"></label>
+        <label>إنستاباي العربون<input name="depositInsta" dir="auto" maxlength="80"></label>
+        <label>رابط فيزا العربون<input name="depositLink" type="url" dir="ltr" placeholder="https://"></label>
+        <p class="wide hint">العربون طريقة دفع لوحدها بأرقامها. لو عايزه بس، سيب خانات طرق الدفع التانية فاضية.</p>
+        </fieldset>
+        <fieldset class="form" id="s-delivery">
+        <h3>التوصيل</h3>
         <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" inputmode="decimal" autocomplete="off"></label>
         <label>توصيل مجاني للطلبات من (اختياري)<input name="freeOver" inputmode="decimal" autocomplete="off"></label>
         <label class="wide">أسعار المحافظات (سطر لكل محافظة، والباقي بالسعر العام)<textarea name="zones" rows="4" placeholder="القاهرة=60&#10;أسوان=100"></textarea></label>
+        </fieldset>
+        <fieldset class="form" id="s-contact">
+        <h3>التواصل</h3>
         <label>رابط فيسبوك<input name="facebook" type="url" dir="ltr" placeholder="https://"></label>
         <label>رابط إنستجرام<input name="instagram" type="url" dir="ltr" placeholder="https://"></label>
         <label>رابط تيك توك<input name="tiktok" type="url" dir="ltr" placeholder="https://"></label>
         <label>مواعيد العمل<input name="hours"></label>
         <label class="wide">العنوان<input name="address"></label>
         <label class="wide">سياسة الاستبدال والاسترجاع<textarea name="policy" rows="3"></textarea></label>
-
+        </fieldset>
+        <fieldset class="form" id="s-notify">
         <h3>إشعار الطلبات على واتساب</h3>
         <label>رقم الواتساب اللي يستقبل الإشعار<input name="notify_phone" type="tel" dir="ltr" placeholder="01XXXXXXXXX"></label>
         <label>مفتاح الإشعار (APIKEY)<input name="notify_key" dir="ltr"></label>
         <p class="wide hint">علشان تاخد المفتاح: احفظ الرقم ‎+34 610 06 85 06‎ عندك، وابعتله على واتساب من نفس الرقم: <b dir="ltr">I allow callmebot to send me messages</b> وهيرد عليك بالمفتاح.</p>
         <div class="wide"><button type="button" class="button" id="testNotify">ابعت رسالة تجربة</button></div>
-
+        </fieldset>
+        <fieldset class="form" id="s-coupons">
         <h3>أكواد الخصم</h3>
-        <label class="wide">سطر لكل كود: الكود=نسبة الخصم<textarea name="coupons" rows="3" dir="ltr" placeholder="EID10=10"></textarea></label>
-
+        <label class="wide">سطر لكل كود: الكود=النسبة=آخر يوم=عدد المرات (آخر خانتين اختياري)<textarea name="coupons" rows="3" dir="ltr" placeholder="EID10=10=2027-03-31=50"></textarea></label>
+        </fieldset>
+        <fieldset class="form" id="s-backup">
         <h3>النسخة الاحتياطية</h3>
         <p class="wide hint">بتنزّل ملف فيه المنتجات والطلبات والإعدادات. فيه بيانات الزبائن، فاحفظه في مكان أمان ومتبعتوش لحد. الصور مش جواه.</p>
         <div class="wide"><button type="button" class="button" id="backup">تنزيل نسخة احتياطية</button></div>
-
+        </fieldset>
+        <fieldset class="form" id="s-security">
         <h3>الأمان</h3>
         <label class="wide">كلمة سر جديدة (اتركها فارغة لو مش هتغيرها)<input name="password" type="password" autocomplete="new-password"></label>
-              </form>
+        </fieldset>
+      </form>
     </section>
   </div>
 
-  <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
+  <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ التغييرات</button></div>
   <div class="toast" id="toast" role="status"></div>
   <div id="invoice"></div>
-  <script src="config.js?v=24"></script>
-  <script src="common.js?v=24"></script>
-  <script src="db.js?v=24"></script>
-  <script src="admin.js?v=24"></script>
+  <script src="config.js?v=36"></script>
+  <script src="common.js?v=36"></script>
+  <script src="db.js?v=36"></script>
+  <script src="admin.js?v=36"></script>
 </body>
 </html>

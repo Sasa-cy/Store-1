@@ -4,7 +4,12 @@ const CART_KEY = "shop_cart:" + SHOP_KEY, CUSTOMER_KEY = "shop_customer:" + SHOP
 const SAVED_FIELDS = ["name", "mobile", "gov", "address"];
 const PAY = { cod: "الدفع عند الاستلام", card: "فيزا", vodafone: "فودافون كاش", transfer: "إنستاباي / محفظة", deposit: "عربون والباقي عند الاستلام" };
 const TRACK = { new: "استلمنا طلبك ومستني التأكيد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
-const PAGE = 24;
+const PAGE = 24, SEEN_KEY = "shop_seen:" + SHOP_KEY;
+function renderSeen() {
+  const items = readList(SEEN_KEY).map(id => findProduct(id)).filter(Boolean);
+  $("#seen").innerHTML = items.map(card).join("");
+  $("#seenSection").classList.toggle("hidden", items.length < 2);
+}
 let coupon = null, data, cart = [], favs = [], category = "الكل", favOnly = false, sending = false, buyNow = null, shown = PAGE;
 /* buyNow = شراء مباشر من غير ما يلمس الحقيبة */
 const bagRows = () => buyNow ? [buyNow] : cart;
@@ -76,8 +81,11 @@ function applySettings() {
   $("#contact h2").textContent = s.helpTitle;
   $("#contact p").textContent = s.helpText;
   startPixels(s);
+  if (s.logo) $('link[rel="icon"]').href = s.logo;
+  $(".foot-bottom")?.remove();
   $(".pay-chips")?.remove();
   $("footer").insertAdjacentHTML("beforeend", `<div class="pay-chips">${payMethods(s).map(k => `<span>${PAY[k]}</span>`).join("")}</div>`);
+  $("footer").insertAdjacentHTML("beforeend", `<p class="foot-bottom">© ${new Date().getFullYear()} ${esc(s.name || DEFAULT_NAME)}. جميع الحقوق محفوظة.</p>`);
   $(".wa-float")?.remove();
   if (waNumber(s.phone)) document.body.insertAdjacentHTML("beforeend", `<a class="wa-float" href="https://wa.me/${waNumber(s.phone)}" target="_blank" rel="noopener" aria-label="تواصل على واتساب"><svg viewBox="0 0 24 24"><path d="M4 20l1.3-4A8 8 0 1 1 8 18.700z"/></svg></a>`);
   $("#heroText").textContent = s.heroText;
@@ -106,12 +114,13 @@ function applySettings() {
     .filter(x => safeLink(x[1])).map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${t}</a>`).join("");
 }
 
+const depositReady = s => !!(depositAmount(s, Infinity) && (s.depositWallet || s.depositInsta || /^https:\/\//i.test(s.depositLink)));
 const payMethods = s => {
   const m = [];
   if (s.vodafoneCash) m.push("vodafone");
   if (/^https:\/\//i.test(s.cardLink)) m.push("card");
   if (s.transferInfo) m.push("transfer");
-  if ((s.vodafoneCash || s.transferInfo) && depositAmount(s, Infinity)) m.push("deposit");
+  if (depositReady(s)) m.push("deposit");
   if (s.cod === "on" || !m.length) m.unshift("cod");
   return m;
 };
@@ -124,7 +133,7 @@ function renderPay() {
 function updatePay() {
   const pick = $("#payMethods input:checked")?.value;
   $("#orderForm").elements.payFrom.classList.toggle("hidden", pick !== "vodafone");
-  $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}`
+  $("#payHint").textContent = pick === "vodafone" ? `بعد تأكيد الطلب هتحوّل المبلغ على ${data.settings.vodafoneCash}${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}`
     : pick === "transfer" ? `بعد تأكيد الطلب هتحوّل المبلغ${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}`
     : pick === "card" ? "بعد تأكيد الطلب هتفتح صفحة الدفع الآمنة بالفيزا"
     : pick === "deposit" ? `هتحوّل نص المبلغ عربون${data.settings.proof === "off" ? "" : " وتبعت صورة التحويل على واتساب"}، والباقي عند الاستلام` : "";
@@ -167,15 +176,15 @@ async function showReviews(pid) {
 
 /* ---------- قائمة المنتجات ---------- */
 const card = p => {
-  const tag = onSale(p) ? `<em class="sale">-${num(discountOf(p))}٪</em>` : p.isNew ? "<em>جديد</em>" : "";
+  const tag = p.soldOut ? '<em class="out">نفد</em>' : onSale(p) ? `<em class="sale">-${num(discountOf(p))}٪</em>` : p.isNew ? "<em>جديد</em>" : "";
   const low = p.stock !== "" && p.stock > 0 && p.stock <= 3 ? `<span class="low">باقي ${num(p.stock)} بس</span>` : "";
   const fav = favs.includes(p.id);
-  return `<article class="card-wrap">
+  return `<article class="card-wrap${p.soldOut ? " out" : ""}">
     <button class="card" data-id="${p.id}">
       <span class="thumb">${picture(p)}${p.images[1] ? `<img class="alt" src="${esc(thumbOf(p.images[1]))}" alt="" loading="lazy" decoding="async">` : ""}${tag}</span>
       <span class="name">${esc(p.name)}</span><span class="price">${priceHtml(p)}</span>${low}</button>
     <button class="heart${fav ? " on" : ""}" data-fav="${p.id}" aria-label="المفضلة" aria-pressed="${fav}">${heartIcon}</button>
-    <button class="quick" data-quick="${p.id}" aria-label="أضف للحقيبة">＋</button>
+    ${p.soldOut ? "" : `<button class="quick" data-quick="${p.id}" aria-label="أضف للحقيبة">＋</button>`}
   </article>`;
 };
 
@@ -186,7 +195,8 @@ function filtered() {
   if (sort === "low") items.sort((a, b) => a.price - b.price);
   else if (sort === "high") items.sort((a, b) => b.price - a.price);
   else if (sort === "sale") items.sort((a, b) => (onSale(b) ? discountOf(b) : 0) - (onSale(a) ? discountOf(a) : 0));
-  return items;
+  items.sort((a, b) => a.soldOut - b.soldOut);
+  return sort === "new" ? items.filter(p => p.isNew) : items;
 }
 
 function renderProducts(animate = false) {
@@ -206,8 +216,8 @@ function renderProducts(animate = false) {
 
 function renderRails() {
   for (const [section, box, items] of [
-    ["#dealsSection", "#deals", data.products.filter(onSale).sort((a, b) => discountOf(b) - discountOf(a))],
-    ["#freshSection", "#fresh", data.products.filter(p => p.isNew)]
+    ["#dealsSection", "#deals", data.products.filter(p => onSale(p) && !p.soldOut).sort((a, b) => discountOf(b) - discountOf(a))],
+    ["#freshSection", "#fresh", data.products.filter(p => p.isNew && !p.soldOut)]
   ]) {
     $(box).innerHTML = items.slice(0, 10).map(card).join("");
     $(section).classList.toggle("hidden", items.length < 2);
@@ -230,6 +240,7 @@ function setFavOnly(on, render = true) {
   favOnly = on;
   $("#favFilter").classList.toggle("on", on);
   $('[data-tab="fav"]').classList.toggle("on", on);
+  paintTabs();
   if (render) refreshList();
 }
 
@@ -264,6 +275,25 @@ function addToCart(p, choice) {
   return true;
 }
 
+/* في الموبايل البحث أيقونة، والخانة بتفتح لما تدوس عليها */
+function setSearchOpen(open) {
+  $(".header-row").classList.toggle("search-open", open);
+  $("#searchBtn").setAttribute("aria-expanded", open);
+}
+
+function paintTabs() { $('.tabbar a[href="#home"]').classList.toggle("on", !favOnly); }
+
+/* الرئيسية: تخرج من المفضلة والبحث والقسم وتطلع لأول الصفحة */
+function goHome() {
+  const wasFav = history.state?.fav;
+  $("#sort").value = "";
+  setSearchOpen(false);
+  setCategory("الكل");
+  $("#filters").scrollTo({ left: 0 });
+  scrollTo({ top: 0, behavior: "instant" });
+  if (wasFav) history.back();
+}
+
 /* ضغطة على بطاقة أو قلب أو زر الإضافة السريعة */
 function productClick(e) {
   const b = e.target.closest("button");
@@ -287,14 +317,15 @@ function openProduct(id) {
     ${values.map(v => `<button class="choice${chosen[key] === v ? " selected" : ""}" data-value="${esc(v)}">${esc(v)}</button>`).join("")}</div>` : "";
   const related = data.products.filter(x => x.category === p.category && x.id !== p.id && !x.soldOut).slice(0, 8);
   const fav = favs.includes(p.id);
-  $("#detail").innerHTML = `<div class="detail">
+  $("#detail").innerHTML = `<div class="detail${p.soldOut ? " sold" : ""}">
     <div class="gallery-col">
       <div class="gallery" id="gallery">${p.images.length ? p.images.map((src, i) => `<figure><img src="${esc(src)}" alt="${esc(p.name)}"${i ? ' loading="lazy"' : ""}></figure>`).join("") : `<figure>${art(p.category)}</figure>`}</div>
       ${p.images.length > 1 ? `<div class="thumbs">${p.images.map((src, i) => `<button data-slide="${i}"${i ? "" : ' class="on"'} aria-label="صورة ${num(i + 1)}"><img src="${esc(thumbOf(src))}" alt=""></button>`).join("")}</div>` : ""}</div>
     <div class="detail-copy">
       <p class="eyebrow">${esc(p.category)}</p><h2>${esc(p.name)}</h2>
       <div class="detail-price">${priceHtml(p)}${onSale(p) ? ` <em>وفّرت ${money(p.oldPrice - p.price)}</em>` : ""}</div>
-      ${p.stock !== "" && p.stock <= 3 ? `<p class="low">باقي ${num(p.stock)} بس في المخزون</p>` : ""}
+      ${p.soldOut ? '<p class="low">المنتج نفد حاليًا</p>' : ""}
+      ${p.stock !== "" && p.stock > 0 && p.stock <= 3 ? `<p class="low">باقي ${num(p.stock)} بس في المخزون</p>` : ""}
       ${choices("size", "المقاس", p.sizes)}${choices("color", "اللون", p.colors)}
       <div class="label">الكمية</div>
       <div class="stepper"><button data-step="-1" aria-label="أقل">−</button><strong id="qty">١</strong><button data-step="1" aria-label="أكتر">＋</button></div>
@@ -305,7 +336,7 @@ function openProduct(id) {
       ${assurance(data.settings)}
       <div class="detail-actions">
         <button class="link fav-btn${fav ? " on" : ""}" data-fav="${p.id}" aria-pressed="${fav}">${heartIcon} المفضلة</button>
-        ${p.stock === 0 || Object.values(p.variants || {}).includes(0) ? '<button class="link" id="notify">بلغني لما يتوفر</button>' : ""}
+        ${p.soldOut || Object.values(p.variants || {}).includes(0) ? '<button class="link" id="notify">بلغني لما يتوفر</button>' : ""}
         <button class="link" id="share">مشاركة المنتج ↗</button>
       </div>
       ${p.description ? `<div class="label">وصف المنتج</div><p class="desc">${esc(p.description)}</p>` : ""}
@@ -344,11 +375,14 @@ function openProduct(id) {
     } else if (b.dataset.slide) {
       gallery.children[b.dataset.slide].scrollIntoView({ behavior: "smooth", block: "nearest", inline: "start" });
     } else if (b.id === "notify") {
-      const want = prompt("عايز أنهي مقاس / لون؟", [chosen.size, chosen.color].filter(Boolean).join(" - "));
-      if (want === null) return;
-      const mobile = localMobile(prompt("رقم موبايلك") || "");
-      if (!/^01[0125]\d{8}$/.test(mobile)) return toast("رقم الموبايل غير صحيح");
-      DB.requestStock(p.id, want, mobile).then(() => toast("هنبلغك أول ما يتوفر"), e => toast(e.message));
+      if ($("#notifyForm")) return $("#notifyForm input").focus();
+      b.parentElement.insertAdjacentHTML("afterend", `<form id="notifyForm" novalidate><input name="want" maxlength="80" placeholder="المقاس / اللون" aria-label="المقاس أو اللون" value="${esc([chosen.size, chosen.color].filter(Boolean).join(" - "))}"><input name="mobile" type="tel" placeholder="رقم الموبايل" aria-label="رقم الموبايل"><button class="button dark">بلغني</button></form>`);
+      $("#notifyForm").onsubmit = ev => {
+        ev.preventDefault();
+        const f = ev.target, mobile = localMobile(f.elements.mobile.value);
+        if (!/^01[0125]\d{8}$/.test(mobile)) return toast("رقم الموبايل غير صحيح");
+        DB.requestStock(p.id, f.elements.want.value.trim(), mobile).then(() => { toast("هنبلغك أول ما يتوفر"); f.remove(); }, err => toast(err.message));
+      };
     } else if (b.id === "share") share(p);
     else if (b.id === "add" || b.id === "toCart") {
       if (p.sizes.length && !chosen.size) return toast("اختر المقاس أولًا");
@@ -377,6 +411,8 @@ function openProduct(id) {
   };
   const picked = () => (!p.sizes.length || chosen.size) && (!p.colors.length || chosen.color);
   paintStock();
+  writeStore(SEEN_KEY, [p.id, ...readList(SEEN_KEY).filter(x => x !== p.id)].slice(0, 8));
+  renderSeen();
   showLayer("#modal");
   $("#modal").scrollTop = 0;
   showReviews(p.id);
@@ -500,7 +536,7 @@ async function checkout() {
   const payBox = c.payment === "vodafone" ? `<p>حوّل <b>${total}</b> فودافون كاش على</p><p class="pay-number" dir="ltr">${esc(s.vodafoneCash)}</p>`
     : c.payment === "card" ? `<p>ادفع <b>${total}</b> بالفيزا واكتب رقم الطلب في الدفع</p><a class="button dark" href="${esc(s.cardLink)}" target="_blank" rel="noopener">ادفع بالفيزا</a>` : "";
   const needsProof = s.proof !== "off" && ["vodafone", "transfer", "deposit"].includes(c.payment);
-  const depBox = dep ? `<p>حوّل العربون <b>${money(dep)}</b> على</p>${[s.vodafoneCash, s.transferInfo].filter(Boolean).map(v => `<p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
+  const depBox = dep ? `<p>ادفع العربون <b>${money(dep)}</b></p>${[["محفظة", s.depositWallet], ["إنستاباي", s.depositInsta]].filter(x => x[1]).map(([t, v]) => `<p>${t}</p><p class="pay-number" dir="auto">${esc(v)}</p>`).join("")}${/^https:\/\//i.test(s.depositLink) ? `<a class="button dark" href="${esc(s.depositLink)}" target="_blank" rel="noopener">ادفع العربون بالفيزا</a>` : ""}<p>والباقي <b>${money(order.total - dep)}</b> عند الاستلام</p>` : "";
   const transferBox = c.payment === "transfer" ? `<p>حوّل <b>${total}</b> على</p><p class="pay-number" dir="auto">${esc(s.transferInfo)}</p>` : "";
   if (!direct) cart = [];
   buyNow = null;
@@ -527,12 +563,14 @@ const layerOpen = () => !!$("#drawer.open, #modal.show, #sideMenu.open");
 const pageUrl = () => location.pathname + location.search;
 let lastFocus = null, closing = false;
 
+const behind = on => $$("body > main, body > header, body > footer, body > .tabbar").forEach(el => el.inert = on);
 function showLayer(sel) {
   if (!layerOpen()) lastFocus = document.activeElement;
   $("#drawer").classList.toggle("open", sel === "#drawer");
   $("#modal").classList.toggle("show", sel === "#modal");
   $("#sideMenu").classList.toggle("open", sel === "#sideMenu");
   $("#menuBtn").setAttribute("aria-expanded", sel === "#sideMenu");
+  behind(true);
   $("#overlay").classList.add("show");
   document.body.classList.add("locked");
 }
@@ -557,6 +595,7 @@ function hideLayers() {
   if (!layerOpen()) return;
   $("#drawer").classList.remove("open"); $("#modal").classList.remove("show"); $("#sideMenu").classList.remove("open");
   $("#menuBtn").setAttribute("aria-expanded", "false");
+  behind(false);
   $("#overlay").classList.remove("show"); document.body.classList.remove("locked");
   if (buyNow && !sending) { buyNow = null; setStep("bag"); renderCart(); }
   lastFocus?.focus?.({ preventScroll: true });
@@ -572,13 +611,15 @@ function fromUrl() {
   closing = false;
   if (location.hash.startsWith("#p=")) openProduct(location.hash.slice(3));
   else hideLayers();
+  /* زر رجوع الموبايل يخرج من المفضلة */
+  if (favOnly && !history.state?.fav && !history.state?.layer) setFavOnly(false);
 }
 
 /* يجيب آخر تعديلات صاحب المتجر */
 let loadedAt = 0, loadError = "";
 async function reload() {
   let next;
-  try { next = await DB.load(false); } catch (e) { loadError = e.message; return false; }
+  try { next = await DB.load(false, true); } catch (e) { loadError = e.message; return false; }
   if (!loadedAt || JSON.stringify(next) !== JSON.stringify(data)) paint(next);
   loadedAt = Date.now();
   return true;
@@ -593,6 +634,7 @@ function paint(next) {
   document.body.classList.toggle("failed", off);
   if (off) { data.products = []; hideLayers(); }
   renderRails();
+  renderSeen();
   renderProducts(first);
   renderCart();
   paintFavs();
@@ -612,15 +654,17 @@ function bind() {
     if (!link) return;
     const cat = link.dataset.cat, target = link.getAttribute("href");
     if (cat) setCategory(cat);
-    /* الرئيسية تخرج من المفضلة والبحث، لأنهم بيخفوا أعلى الصفحة */
-    if (target === "#home" && (favOnly || $("#search").value)) setCategory("الكل");
     /* تنقل داخل الصفحة من غير ما يملا تاريخ المتصفح */
     if (!target) return;
     e.preventDefault();
+    if (target === "#home") {
+      if (!layerOpen()) return goHome();
+      closeAll(); return setTimeout(goHome, 80);
+    }
     if (layerOpen()) { closeAll(); setTimeout(() => $(target)?.scrollIntoView(), 80); }
     else $(target)?.scrollIntoView();
   });
-  $("#grid").onclick = $("#deals").onclick = $("#fresh").onclick = productClick;
+  $("#grid").onclick = $("#deals").onclick = $("#fresh").onclick = $("#seen").onclick = productClick;
   $$("[data-more]").forEach(b => b.onclick = () => {
     $("#sort").value = b.dataset.more;
     setCategory("الكل");
@@ -630,15 +674,18 @@ function bind() {
   $("#search").oninput = () => {
     clearTimeout(typing);
     typing = setTimeout(() => {
-      /* البحث يدور في كل المنتجات، مش في القسم أو المفضلة بس */
-      const q = $("#search").value;
-      if (q.trim() && (category !== "الكل" || favOnly)) { setCategory("الكل"); $("#search").value = q; }
       refreshList(false);
       if ($("#search").value.trim()) $("#products").scrollIntoView({ behavior: "instant" });
     }, 180);
   };
   $("#search").onkeydown = e => { if (e.key === "Enter") e.target.blur(); };
   $("#sort").onchange = () => refreshList();
+  $("#searchBtn").onclick = () => {
+    const open = !$(".header-row").classList.contains("search-open");
+    setSearchOpen(open);
+    if (open) return $("#search").focus();
+    if ($("#search").value) { $("#search").value = ""; refreshList(false); }
+  };
   $("#resetFilters").onclick = () => setCategory("الكل");
   const loadMore = () => {
     if ($("#loadMore").classList.contains("hidden")) return;
@@ -648,7 +695,16 @@ function bind() {
   $("#loadMore").onclick = loadMore;
   if ("IntersectionObserver" in window) new IntersectionObserver(x => { if (x[0].isIntersecting) loadMore(); }, { rootMargin: "400px" }).observe($("#loadMore"));
 
-  const showFavs = () => { const on = !favOnly; setCategory("الكل"); setFavOnly(on); $("#products").scrollIntoView(); };
+  const showFavs = () => {
+    if (favOnly) return goHome();
+    setSearchOpen(false);
+    $("#search").value = "";
+    category = "الكل";
+    $$("#filters button, #mainNav a").forEach(b => b.classList.toggle("active", b.dataset.cat === category));
+    if (!history.state?.fav) history.pushState({ fav: true }, "", pageUrl());
+    setFavOnly(true);
+    scrollTo({ top: 0, behavior: "instant" });
+  };
   const openCart = () => { buyNow = null; setStep("bag"); renderCart(); openLayer("#drawer"); };
   $("#favFilter").onclick = showFavs;
   $("#menuBtn").onclick = () => openLayer("#sideMenu");
@@ -728,6 +784,7 @@ function bind() {
 async function start() {
   $("#orderForm").elements.gov.append(...GOVS.map(g => new Option(g)));
   cart = readList(CART_KEY);
+  paintTabs();
   favs = readList(FAV_KEY);
   Object.entries(readStore(CUSTOMER_KEY, {})).forEach(([k, v]) => { if (!SAVED_FIELDS.includes(k)) return; const el = $(`#orderForm [name="${k}"]`); if (el) el.value = v; });
   history.scrollRestoration = "manual";

@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=28">
-  <script src="boot.js?v=28"></script>
+  <link rel="stylesheet" href="style.css?v=36">
+  <script src="boot.js?v=36"></script>
 </head>
 <body class="shop">
   <a class="skip" href="#products">انتقل للمنتجات</a>
@@ -31,6 +31,7 @@
       </label>
       <div class="head-actions">
         <button class="icon-btn fav-toggle desktop-only" id="favFilter" aria-label="المفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-8-4.9-8-10.8A4.4 4.4 0 0 1 12 6.7a4.4 4.4 0 0 1 8 2.5C20 15.100 12 20 12 20z"/></svg><b class="badge hidden" data-fav-count></b></button>
+        <button class="icon-btn mobile-only" id="searchBtn" aria-label="بحث" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
         <button class="icon-btn" id="cartOpen" aria-label="حقيبة المشتريات"><svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V7a3 3 0 0 1 6 0v3"/></svg><b class="badge hidden" id="cartCount">٠</b></button>
       </div>
     </div>
@@ -62,7 +63,7 @@
     </section>
 
     <section class="rail-section hidden" id="freshSection">
-      <div class="rail-head"><h2>وصل حديثًا</h2><button class="link" data-more="">عرض الكل ←</button></div>
+      <div class="rail-head"><h2>وصل حديثًا</h2><button class="link" data-more="new">عرض الكل ←</button></div>
       <div class="rail" id="fresh"></div>
     </section>
 
@@ -78,11 +79,17 @@
           <option value="low">الأقل سعرًا</option>
           <option value="high">الأعلى سعرًا</option>
           <option value="sale">الخصومات أولًا</option>
+          <option value="new">الجديد فقط</option>
         </select>
       </div>
       <div class="product-grid" id="grid"><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span></div>
       <div class="empty hidden" id="empty"><p id="emptyText">لا توجد منتجات مطابقة حاليًا.</p><button class="button hidden" id="resetFilters">عرض كل المنتجات</button></div>
       <div class="more"><button class="button hidden" id="loadMore">عرض المزيد</button></div>
+    </section>
+
+    <section class="rail-section hidden" id="seenSection">
+      <div class="rail-head"><h2>شاهدتها مؤخرًا</h2></div>
+      <div class="rail" id="seen"></div>
     </section>
 
     <section class="info hidden" id="info"></section>
@@ -166,9 +173,9 @@
   </div>
 
   <div class="toast" id="toast" role="status"></div>
-  <script src="config.js?v=28"></script>
-  <script src="common.js?v=28"></script>
-  <script src="db.js?v=28"></script>
-  <script src="app.js?v=28"></script>
+  <script src="config.js?v=36"></script>
+  <script src="common.js?v=36"></script>
+  <script src="db.js?v=36"></script>
+  <script src="app.js?v=36"></script>
 </body>
 </html>
