@@ -11,8 +11,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alexandria:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=Cairo:wght@400;600;700;800&display=swap">
-  <link rel="stylesheet" href="style.css?v=24">
-  <link rel="stylesheet" href="admin.css?v=24">
+  <link rel="stylesheet" href="style.css?v=29">
+  <link rel="stylesheet" href="admin.css?v=29">
 </head>
 <body class="panel">
   <form class="login hidden" id="auth" novalidate>
@@ -118,11 +118,16 @@
         <label>مدة حجز المخزون<select name="holdHours"><option value="2">ساعتين</option><option value="6">6 ساعات</option><option value="12">12 ساعة</option><option value="24">24 ساعة</option><option value="48">48 ساعة</option></select></label>
         
         <label>الدفع عند الاستلام<select name="cod"><option value="">مقفول (يشتغل لوحده لو مفيش طرق تانية)</option><option value="on">شغال</option></select></label>
-        <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
         <label>رقم فودافون كاش<input name="vodafoneCash" type="tel" dir="ltr" placeholder="010XXXXXXXX"></label>
         <label>رابط الدفع بالفيزا<input name="cardLink" type="url" dir="ltr" placeholder="https://"></label>
         <label class="wide">إنستاباي أو محفظة تانية (أورانج / اتصالات / وي)<input name="transferInfo" dir="auto" maxlength="80"></label>
-        <p class="wide hint">العربون بيتحوّل على فودافون كاش أو المحفظة. رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
+        <p class="wide hint">رابط الفيزا بتاخده من شركة دفع زي Paymob.</p>
+        <h3>العربون</h3>
+        <label>العربون (نص المبلغ)<select name="deposit"><option value="">مقفول</option><option value="50%">شغال</option></select></label>
+        <label>محفظة العربون<input name="depositWallet" type="tel" dir="ltr" placeholder="01XXXXXXXXX"></label>
+        <label>إنستاباي العربون<input name="depositInsta" dir="auto" maxlength="80"></label>
+        <label>رابط فيزا العربون<input name="depositLink" type="url" dir="ltr" placeholder="https://"></label>
+        <p class="wide hint">العربون طريقة دفع لوحدها بأرقامها. لو عايزه بس، سيب خانات طرق الدفع التانية فاضية.</p>
 
         <h3>التوصيل والتواصل</h3>
         <label>سعر التوصيل (فارغ = يتحدد لاحقًا)<input name="delivery" inputmode="decimal" autocomplete="off"></label>
@@ -157,9 +162,9 @@
   <div class="savebar hidden" id="savebar"><span id="saveCount"></span><button class="button" id="discard">إلغاء</button><button class="button dark" id="saveAll">حفظ الكل</button></div>
   <div class="toast" id="toast" role="status"></div>
   <div id="invoice"></div>
-  <script src="config.js?v=24"></script>
-  <script src="common.js?v=24"></script>
-  <script src="db.js?v=24"></script>
-  <script src="admin.js?v=24"></script>
+  <script src="config.js?v=29"></script>
+  <script src="common.js?v=29"></script>
+  <script src="db.js?v=29"></script>
+  <script src="admin.js?v=29"></script>
 </body>
 </html>
