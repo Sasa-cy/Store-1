@@ -544,7 +544,8 @@ async function start() {
     const id = e.target.closest(".order").dataset.id;
     const select = e.target;
     run(select, async () => { await DB.setOrderStatus(id, select.value); data = await DB.load(true); await loadOrders(); toast("تم تحديث الحالة");
-      if (select.value === "done") alert("يجب حذف الطلب بعد التسليم علشان مساحة Supabase.");
+      if (select.value === "done" && confirm("هل ترغب في حذف الطلب؟")) { await DB.deleteOrder(id); await loadOrders(); toast("اتمسح الطلب"); }
+   
     })
       .then(ok => { if (!ok) renderOrders(); });
   };
@@ -552,7 +553,7 @@ async function start() {
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.act === "print") return printInvoice(orders.find(o => o.id === b.closest(".order").dataset.id));
-    if (!confirm("حذف الطلب نهائيًا؟ لو الطلب لسه متشحنش، الكمية هترجع للمخزون.")) return;
+    if (!confirm("تأكيد حذف الطلب")) return;
     run(b, async () => { await DB.deleteOrder(b.closest(".order").dataset.id); await loadOrders(); });
   };
 

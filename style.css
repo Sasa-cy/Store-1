@@ -384,3 +384,16 @@ html{overflow-x:hidden;overflow-x:clip}
 .detail.sold :is(.buy-bar,.stepper){display:none}
 #notifyForm{display:flex;flex-direction:column;gap:8px;margin-top:12px}
 #notifyForm input{width:100%;padding:11px 13px;font-size:16px}
+
+/* v41: لمسات أنعم */
+html{scroll-behavior:smooth;-webkit-tap-highlight-color:transparent}
+.shop .button{box-shadow:0 2px 10px #0000000f}
+.shop .hero .button{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.shop .hero{box-shadow:var(--shadow)}
+.shop :is(.button,.filter,.icon-btn,.tabbar>*,.cat-strip a,.card-wrap){transition:transform .18s var(--ease),filter .2s,background .2s,border-color .2s}
+.shop :is(.button,.filter,.icon-btn,.tabbar>*,.cat-strip a):active{transform:scale(.96)}
+.shop .thumb{border-radius:var(--radius);box-shadow:0 4px 16px #00000012}
+.shop .thumb img{transition:transform .45s var(--ease),opacity .3s}
+@media(hover:hover){.shop .card-wrap:hover{transform:translateY(-4px)}}
+.shop .tabbar{backdrop-filter:blur(12px);background:color-mix(in srgb,var(--card) 92%,transparent)}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
