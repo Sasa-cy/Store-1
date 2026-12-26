@@ -10,7 +10,7 @@ const DEFAULT_SETTINGS = {
   heroText: "قطع مختارة بعناية، بتفاصيل هادئة وجودة تليق بيومك.",
   heroImage: "", zones: "", delivery: "", freeOver: "",
   categories: ["رجالي", "حريمي", "أطفال", "أحذية", "إكسسوارات"],
-  vodafoneCash: "", cardLink: "", transferInfo: "", cod: "", deposit: "", depositWallet: "", depositInsta: "", depositLink: "", theme: "classic", shape: "normal",
+  vodafoneCash: "", cardLink: "", transferInfo: "", cod: "", deposit: "", theme: "classic", shape: "normal",
   facebook: "", instagram: "", tiktok: "", address: "", hours: "", policy: ""
 };
 

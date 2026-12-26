@@ -6,7 +6,7 @@ let orderFilter = "", ordersLoaded = false;
 const SWATCHES = ["#8a5a3b","#141312","#b23a48","#e0576b","#d9480f","#e8890c","#b08900","#2f7d4f","#0f766e","#0e7490","#1d4ed8","#4338ca","#7c3aed","#a21caf","#be185d","#475569"];
 let data, orders = [], images = [], editId = "", editBase = null, pictures = { logo: "", heroImage: "" };
 const STATUS = { new: "جديد", confirmed: "تم التأكيد", shipped: "في الشحن", done: "تم التسليم", cancelled: "ملغي" };
-const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "depositWallet", "depositInsta", "depositLink", "theme", "shape", "eyebrow", "helpTitle", "helpText", "benefit", "proof", "holdHours", "fbPixel", "ttPixel"];
+const TEXT_FIELDS = ["name", "phone", "accent", "announcement", "heroTitle", "heroText", "delivery", "zones", "freeOver", "facebook", "instagram", "tiktok", "hours", "address", "policy", "vodafoneCash", "cardLink", "transferInfo", "cod", "deposit", "theme", "shape", "eyebrow", "helpTitle", "helpText", "benefit", "proof", "holdHours", "fbPixel", "ttPixel"];
 const split = v => [...new Set(v.split(/[,،]/).map(x => x.trim()).filter(Boolean))];
 const show = id => {
   ["auth", "welcome", "app"].forEach(x => $("#" + x).classList.toggle("hidden", x !== id));
@@ -103,11 +103,7 @@ function readSettings() {
   next.vodafoneCash = latinDigits(next.vodafoneCash).replace(/[\s-]/g, "");
   next.deposit = latinDigits(next.deposit).replace(/\s/g, "").replace("٪", "%");
   if (next.deposit && !/^([1-9]\d?%|100%|[1-9]\d*)$/.test(next.deposit)) throw new Error("العربون: اكتب مبلغ زي 50 أو نسبة زي 20%");
-  next.depositWallet = latinDigits(next.depositWallet).replace(/[\s-]/g, "");
-  if (next.depositWallet && !/^01[0125]\d{8}$/.test(next.depositWallet)) throw new Error("رقم محفظة العربون لازم ١١ رقم");
-  next.depositLink = next.depositLink.replace(/^https:/i, "https:");
-  if (next.depositLink && !/^https:\/\/\S+$/.test(next.depositLink)) throw new Error("رابط فيزا العربون لازم يبدأ بـ https://");
-  if (next.deposit && !next.depositWallet && !next.depositInsta && !next.depositLink) throw new Error("العربون محتاج محفظة أو إنستاباي أو رابط فيزا خاص بيه");
+  if (next.deposit && !next.vodafoneCash && !next.transferInfo) throw new Error("العربون محتاج رقم فودافون كاش أو إنستاباي");
   if (!next.name) throw new Error("اكتب اسم المتجر");
   if (!validPhone(next.phone)) throw new Error("رقم الواتساب غير صحيح (١١ رقم)");
   if (next.vodafoneCash && !/^010\d{8}$/.test(next.vodafoneCash)) throw new Error("رقم فودافون كاش لازم ١١ رقم ويبدأ بـ 010");
@@ -203,8 +199,7 @@ function renderOrders() {
 function printInvoice(o) {
   const s = data.settings, c = o.customer, deposit = Number(c.deposit) || 0;
   const pay = { cod: "الدفع عند الاستلام", deposit: "عربون والباقي عند الاستلام", vodafone: "فودافون كاش", transfer: "تحويل", card: "فيزا" }[c.payment] || "";
-  const checked = !["new", "cancelled"].includes(o.status); // التحويل بيتراجع قبل تأكيد الطلب
-  const due = c.payment === "cod" ? money(o.total) : c.payment === "deposit" ? money(o.total - deposit) : checked ? "مدفوع مقدمًا" : `${money(o.total)} (التحويل لسه ما اتأكدش)`;
+  const due = c.payment === "cod" ? money(o.total) : c.payment === "deposit" ? money(o.total - deposit) : "مدفوع مقدمًا";
   const sub = o.sub ?? o.items.reduce((a, x) => a + x.price * x.qty, 0);
   const row = (label, value) => `<p><span>${label}</span><b>${value}</b></p>`;
   $("#invoice").innerHTML = `<header><h1>${esc(s.name)}</h1><p dir="ltr">${esc(s.phone)}</p>${s.address ? `<p>${esc(s.address)}</p>` : ""}</header>
@@ -212,7 +207,7 @@ function printInvoice(o) {
     <div class="to"><b>${esc(c.name)}</b><p dir="ltr">${esc(c.mobile)}</p><p>${esc([c.gov, c.address].filter(Boolean).join(" - "))}</p>${c.notes ? `<p>ملاحظات: ${esc(c.notes)}</p>` : ""}</div>
     <table><thead><tr><th>الصنف</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead><tbody>
     ${o.items.map(x => `<tr><td>${esc(x.name)} <small>${[x.size, x.color].filter(Boolean).map(esc).join(" · ")}</small></td><td>${num(x.qty)}</td><td>${money(x.price)}</td><td>${money(x.price * x.qty)}</td></tr>`).join("")}</tbody></table>
-    <div class="sum">${row("المنتجات", money(sub))}${o.discount ? row("الخصم", "- " + money(o.discount)) : ""}${row("التوصيل", o.fee === null ? "يتحدد" : money(o.fee))}${row("الإجمالي", money(o.total))}${row("طريقة الدفع", pay)}${deposit ? row(checked ? "العربون" : "العربون (لسه ما اتأكدش)", money(deposit)) : ""}${row("المطلوب تحصيله", due + (o.fee === null ? " + التوصيل" : ""))}</div>`;
+    <div class="sum">${row("المنتجات", money(sub))}${o.discount ? row("الخصم", "- " + money(o.discount)) : ""}${row("التوصيل", o.fee === null ? "يتحدد" : money(o.fee))}${row("الإجمالي", money(o.total))}${row("طريقة الدفع", pay)}${deposit ? row("العربون", money(deposit)) : ""}${row("المطلوب تحصيله", due + (o.fee === null && due !== "مدفوع مقدمًا" ? " + التوصيل" : ""))}</div>`;
   window.print();
 }
 
