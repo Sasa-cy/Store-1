@@ -365,7 +365,7 @@ html{overflow-x:hidden;overflow-x:clip}
 .thumb em{top:8px;bottom:auto;right:8px}
 .thumb em.sale{direction:ltr}
 .shop .site-header{background:color-mix(in srgb,var(--paper) 92%,transparent);backdrop-filter:blur(12px)}
-.shop .announcement{background:var(--ink);color:var(--paper);letter-spacing:0;padding:8px 12px}
+.shop .announcement{background:var(--accent);color:var(--on-accent);letter-spacing:0;padding:8px 12px}
 .shop .hero{background:var(--soft)}
 .shop .hero h1{line-height:1.3;letter-spacing:0}
 .shop .button{min-height:48px}

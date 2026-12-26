@@ -543,7 +543,9 @@ async function start() {
   $("#orders").onchange = e => {
     const id = e.target.closest(".order").dataset.id;
     const select = e.target;
-    run(select, async () => { await DB.setOrderStatus(id, select.value); data = await DB.load(true); await loadOrders(); toast("تم تحديث الحالة"); })
+    run(select, async () => { await DB.setOrderStatus(id, select.value); data = await DB.load(true); await loadOrders(); toast("تم تحديث الحالة");
+      if (select.value === "done") alert("يجب حذف الطلب بعد التسليم علشان مساحة Supabase.");
+    })
       .then(ok => { if (!ok) renderOrders(); });
   };
   $("#orders").onclick = e => {
